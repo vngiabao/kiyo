@@ -28,7 +28,7 @@ export function useSpeech() {
         setError(message);
         void checkSignIn().then((expired) => {
           if (expired && owner.current === controller)
-            setError("Your Kiyo sign-in expired, so Sayo’s recording couldn’t load. Sign in again from the banner at the top.");
+            setError("Your sign-in expired, so Sayo’s recording couldn’t load. Use “Sign in again” at the top.");
         });
       };
       void browserSpeech

@@ -177,6 +177,9 @@ export const moLines = {
   ],
   tone: line("声调呢？", "Shēngdiào ne?", "And the tone?"),
   start: line("从这儿开始。", "Cóng zhèr kāishǐ.", "Start here."),
+  // v3 lessons: her line before you answer (both recorded in audio-assets).
+  look: line("看清楚。", "Kàn qīngchu.", "Look closely."),
+  think: line("想一想。", "Xiǎng yi xiǎng.", "Think it through."),
   levelUp: line("升级了！", "Shēngjí le!", "Level up!"),
   done: line("今天学得不错。", "Jīntiān xué de bú cuò.", "Good work today."),
 };

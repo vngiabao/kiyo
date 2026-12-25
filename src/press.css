@@ -1,0 +1,1625 @@
+/* Kiyo v3 · The Night Press (DESIGN.md). Loaded after night.css.
+   Scope: group 1 of the port (shell nav, Today, lessons). Pages not yet ported keep the v2 look.
+   Paper surfaces re-map the v2 tokens (--ink, --sheet, --accent …) so existing components print dark on paper
+   without new markup. Transforms and opacity only for motion; reduced motion lands every final state. */
+
+:root {
+  --p-ground: #10151d; --p-walnut: #3a2a1e; --p-walnut-2: #4a3626; --p-well: #20160f;
+  --p-stock: #ece5d6; --p-paper: #f3ede1; --p-paper-2: #e6dccb; --p-paper-3: #d3c8b2; --p-field: #fbf8f1;
+  --p-ink: #1c2633; --p-ink-2: #3b4656;
+  --p-hue: #234d94; --p-hue-soft: #dfe7f5; --p-hue-face-2: #c9d6ee; --p-hue-shoulder: #9fb2d6; --p-hue-side: #6f84ad; --p-hue-edge: #16336a; --p-on-hue: #f4f0e6;
+  --p-focus: #8fb1ff; --p-sound: #8a4e0c; --p-good: #11634d; --p-good-soft: #dcefe7; --p-good-face-2: #c4e2d5;
+  --p-miss-ink: #7c2430; --p-miss-face: #f7e9e4; --p-miss-face-2: #ecd4cc; --p-miss-wash: #f6ecd9;
+  --p-seal: #a8323e; --p-seal-soft: #f0a7ae;
+  --p-type-face: #f1ebdf; --p-type-face-2: #ddd3c0; --p-type-shoulder: #b9ad96; --p-type-side: #8f8470;
+  --p-slug-face: #f4efe4; --p-slug-face-2: #e4dbc9; --p-slug-shoulder: #c9bea8; --p-slug-side: #9a8f7a;
+  --p-highlight: #fbf9f4; --p-shadow: #06080c;
+  --p-latin: "Besley", "Noto Serif SC", Georgia, serif; --p-han: "Noto Serif SC", serif; --p-py: "Instrument Sans Variable", "Noto Serif SC", sans-serif;
+  --p-e: cubic-bezier(0.23, 1, 0.32, 1); --p-m: cubic-bezier(0.77, 0, 0.175, 1);
+  --u: clamp(0.78px, 0.0625vw, 1.6px);
+  --p-tone-1: #a8332b; --p-tone-2: #8a5a00; --p-tone-3: #1f6b55; --p-tone-4: #2d4f99; --p-tone-5: #5b6470; --p-glow-rgb: 114 217 185; --p-brass: #d6b47c; --p-brass-2: #b8935b; --p-brass-ink: #2b1d0e; --p-ink-rgb: 28 38 51; --p-stock-rgb: 236 229 214; --p-night-rgb: 16 21 29; --p-black: 0 0 0; --p-white: 255 255 255; --p-on-ink: #fff; --p-shade: #000; --p-ink-4: #56606e; --p-writer-line: #c9bea8; --p-stick-ink: #ece5d6;
+}
+/* The two section ramps as named tokens (skills-steward, group 3). */
+:root {
+  --p-amber: #8a4e0c; --p-amber-soft: #f6e8d4; --p-amber-face-2: #ecd5b3; --p-amber-shoulder: #d6b484; --p-amber-side: #a8834e; --p-amber-edge: #6a3a08;
+  --p-violet: #4b3a9a; --p-violet-soft: #e7e2f6; --p-violet-face-2: #d4cbee; --p-violet-shoulder: #b0a3dc; --p-violet-side: #8a7cbd; --p-violet-edge: #2f2470;
+}
+/* Section hues (KEEP K6): each route's press ramp. Today, Read and the rest stay blue. */
+html[data-route="learn"], html[data-route="media"] {
+  --p-hue: var(--p-amber); --p-hue-soft: var(--p-amber-soft); --p-hue-face-2: var(--p-amber-face-2); --p-hue-shoulder: var(--p-amber-shoulder); --p-hue-side: var(--p-amber-side); --p-hue-edge: var(--p-amber-edge);
+}
+html[data-route="speak"], html[data-route="hsk"], html[data-route="practice"], html[data-route="review"] {
+  --p-hue: var(--p-violet); --p-hue-soft: var(--p-violet-soft); --p-hue-face-2: var(--p-violet-face-2); --p-hue-shoulder: var(--p-violet-shoulder); --p-hue-side: var(--p-violet-side); --p-hue-edge: var(--p-violet-edge);
+}
+
+/* ---------- materials ---------- */
+.proof,
+.press-today > .today-columns,
+.press-today > .sayo-note,
+.press-today > .backup-nudge,
+.focus-layout .exercise::before {
+  color: var(--p-ink);
+  background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2));
+  border-radius: 3px;
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 2px 0 rgb(var(--p-black) / .08), 0 30px 40px -22px rgb(var(--p-black) / .75), 0 8px 14px -8px rgb(var(--p-black) / .5);
+}
+/* Dark-on-paper tokens, so v2 components print correctly inside v3 paper. Tone colours darken for contrast. */
+.proof,
+.press-today > .today-columns,
+.press-today > .sayo-note,
+.press-today > .backup-nudge,
+.focus-layout .exercise,
+.focus-layout :is(.lesson-done, .level-up),
+.press-today .mo-bubble, .focus-layout .mo-bubble {
+  --t1: var(--p-tone-1); --t2: var(--p-tone-2); --t3: var(--p-tone-3); --t4: var(--p-tone-4); --t5: var(--p-tone-5);
+  --ink: var(--p-ink); --ink-2: var(--p-ink-2); --ink-3: var(--p-ink-2); --ink-4: var(--p-ink-4);
+  --paper: var(--p-paper); --paper-deep: var(--p-paper-2); --sheet: var(--p-field); --sheet-2: var(--p-paper-2);
+  --rule: rgb(var(--p-ink-rgb) / .16); --rule-strong: rgb(var(--p-ink-rgb) / .34);
+  --accent: var(--p-hue); --accent-hover: var(--p-hue-edge); --accent-wash: var(--p-hue-soft); --on-accent: var(--p-on-hue);
+  --hue: var(--p-hue); --hue-wash: var(--p-hue-soft); --hue-glow: transparent;
+  --good: var(--p-good); --good-wash: var(--p-good-soft); --bad: var(--p-miss-ink); --bad-wash: var(--p-miss-face);
+  --sound: var(--p-sound); --glass: var(--p-paper); --writer-outline: var(--p-writer-line);
+}
+/* The stick keeps its walnut; Sayo's gutter stays on the night. */
+.focus-layout .exercise > .lesson-mo { --ink: var(--p-stick-ink); }
+.press-today, .focus-layout { font-family: var(--p-latin); }
+.press-today ::selection, .focus-layout ::selection { background: var(--p-hue-face-2); color: var(--p-ink); }
+.press-today input, .focus-layout input { caret-color: var(--p-hue); accent-color: var(--p-hue); }
+.press-today .nw, .focus-layout .nw { white-space: nowrap; }
+
+/* The night with the bench art: Today and lessons. */
+html[data-route="today"] body, body:has(.focus-layout) {
+  background: url("/art/bench.jpg") center / cover no-repeat fixed, var(--p-ground);
+}
+html[data-route="today"] body::before, body:has(.focus-layout)::before { display: none; }
+
+/* Buttons on paper: one press-blue action, a quiet ruled secondary. */
+.proof .button, .focus-layout .exercise-footer .button, .press-today .button {
+  min-height: 56px; padding: 0 26px; border-radius: 4px; white-space: nowrap;
+  font: 700 18px var(--p-latin); letter-spacing: 0;
+  background: var(--p-hue); color: var(--p-on-hue); border: 1px solid var(--p-hue-edge);
+  box-shadow: 0 1px 0 rgb(var(--p-white) / .18) inset, 0 -3px 0 rgb(var(--p-black) / .28) inset, 0 3px 0 var(--p-hue-edge), 0 10px 16px -10px rgb(var(--p-black) / .7);
+  transition: transform 160ms var(--p-e), box-shadow 160ms var(--p-e), background-color 160ms var(--p-e);
+}
+.proof .button.secondary, .press-today .button.secondary, .proof .audio-button, .proof button.audio {
+  background: transparent; color: var(--p-ink); border: 1.5px solid rgb(var(--p-ink-rgb) / .35); box-shadow: none;
+}
+.proof .button:not(:disabled):active, .focus-layout .button:not(:disabled):active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .proof .button:not(.secondary):not(:disabled):hover, .focus-layout .exercise-footer .button:not(:disabled):hover {
+    box-shadow: 0 1px 0 rgb(var(--p-white) / .3) inset, 0 -3px 0 rgb(var(--p-black) / .28) inset, 0 3px 0 var(--p-hue-edge), 0 14px 18px -10px rgb(var(--p-black) / .8);
+  }
+}
+.proof .button:disabled, .focus-layout .exercise-footer .button:disabled {
+  background: var(--p-type-face-2); color: rgb(var(--p-ink-rgb) / .62); border-color: rgb(var(--p-ink-rgb) / .2); box-shadow: none;
+}
+.press-today :focus-visible, .focus-layout :focus-visible { outline: 3px solid var(--p-focus); outline-offset: 3px; }
+
+/* ---------- Today ---------- */
+.press-today { max-width: none; }
+.main-content:has(.press-today) { max-width: none; padding-inline: 48px; }
+@media (max-width: 899px) { .main-content:has(.press-today) { padding-inline: 12px; } }
+.press-bench {
+  display: grid; grid-template-columns: calc(640 * var(--u)) minmax(0, 1fr) calc(300 * var(--u));
+  gap: calc(36 * var(--u)); align-items: end;
+  min-height: calc(100svh - 160px); padding-top: calc(28 * var(--u));
+}
+.press-proof { padding: calc(40 * var(--u)) calc(44 * var(--u)) calc(36 * var(--u)); }
+.press-today .today-head { display: block; margin: 0; padding: 0; border: 0; }
+.press-today .dateline { font: 400 16px var(--p-latin); color: var(--p-ink-2); letter-spacing: 0; text-transform: none; }
+.press-today .dateline span { font-family: var(--p-han); margin-left: 10px; }
+.press-today h1 { margin: 6px 0 0; font: 700 calc(36 * var(--u)) / 1.1 var(--p-latin); letter-spacing: -.02em; color: var(--p-ink); text-wrap: balance; }
+.press-today .lead { display: block; border: 0; padding-bottom: calc(36 * var(--u)); }
+.press-today .lead-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: calc(18 * var(--u)); }
+.press-today .lead-row { display: flex; gap: calc(24 * var(--u)); align-items: flex-start; margin-top: calc(22 * var(--u)); }
+.press-today .lead-glyph {
+  flex: none; width: calc(132 * var(--u)); aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 2px;
+  border: 1.5px solid rgb(var(--p-ink-rgb) / .25); border-radius: 0; background:
+    linear-gradient(rgb(var(--p-ink-rgb) / .12), rgb(var(--p-ink-rgb) / .12)) 50% 0 / 1px 100% no-repeat,
+    linear-gradient(rgb(var(--p-ink-rgb) / .12), rgb(var(--p-ink-rgb) / .12)) 0 50% / 100% 1px no-repeat;
+  color: var(--p-ink); box-shadow: none; padding: 0;
+}
+.press-today .lead-glyph > span[lang] { font: 600 calc(76 * var(--u)) / 1 var(--p-han); }
+.press-today .lead-glyph-gloss { font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+.press-today .lead-copy h2 { margin: 0; font: 700 calc(30 * var(--u)) / 1.15 var(--p-latin); color: var(--p-ink); }
+.press-today .lead-meta { margin: 4px 0 0; font: 600 18px var(--p-latin); color: var(--p-hue); }
+.press-today .lead-copy > p:not(.lead-meta) { margin: 8px 0 0; font: 400 20px / 1.45 var(--p-latin); color: var(--p-ink-2); max-width: 46ch; }
+
+/* The type case */
+.type-case-wrap { perspective: 1600px; padding-bottom: calc(20 * var(--u)); }
+.type-case {
+  list-style: none; margin: 0 auto; max-width: calc(900 * var(--u)); padding: calc(20 * var(--u));
+  display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: calc(13 * var(--u));
+  border-radius: 10px; transform: rotateX(34deg) rotateZ(-1deg); transform-origin: 50% 100%;
+  background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut));
+  box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .35), 0 40px 60px -30px rgb(var(--p-black) / .85);
+}
+.type-cell { position: relative; aspect-ratio: 1 / .95; border-radius: 6px; background: var(--p-well); box-shadow: inset 0 6px 12px rgb(var(--p-black) / .65); display: grid; place-items: center; }
+.type-block {
+  position: relative; display: grid; place-items: center; width: 70%; aspect-ratio: 1; border-radius: 6px; color: var(--p-ink);
+  background: linear-gradient(160deg, var(--p-type-face), var(--p-type-face-2));
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 -3px 0 var(--p-type-shoulder) inset, 0 6px 0 var(--p-type-side), 0 10px 14px rgb(var(--p-black) / .45);
+}
+.type-block .stroke-glyph { width: 86%; height: 86%; }
+.type-block .stroke-glyph path { fill: currentColor; }
+.type-block .stroke-glyph.is-text { width: auto; height: auto; font: 600 calc(60 * var(--u)) / 1 var(--p-han); }
+.type-block.hue {
+  color: var(--p-hue); background: linear-gradient(160deg, var(--p-hue-soft), var(--p-hue-face-2));
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 -3px 0 var(--p-hue-shoulder) inset, 0 8px 0 var(--p-hue-side), 0 24px 26px rgb(var(--p-black) / .5);
+}
+.type-cell.raised .type-block { transform: translateY(-38%) scale(1.12); }
+.type-cell.next .type-block { color: rgb(var(--p-ink-rgb) / .6); background: linear-gradient(160deg, var(--p-paper-2), var(--p-paper-3)); }
+.type-cell.seen::after { content: ""; position: absolute; right: 12%; bottom: 10%; width: 12px; height: 12px; border-radius: 3px; background: var(--p-seal); opacity: .9; rotate: 8deg; }
+.type-cell .tag-again {
+  position: absolute; top: 4%; right: 6%; display: grid; place-items: center; min-width: 22px; min-height: 22px;
+  width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-radius: 4px; border: 2px solid var(--p-seal);
+  background: var(--p-paper); color: var(--p-seal); font: 900 max(14px, calc(15 * var(--u))) var(--p-han); rotate: 6deg;
+}
+.type-legend { display: flex; justify-content: center; gap: 22px; margin: calc(16 * var(--u)) 0 0; font: 400 16px var(--p-latin); color: var(--p-stock); text-shadow: 0 1px 2px var(--p-shade); }
+.type-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--p-seal); vertical-align: -1px; margin-right: 6px; rotate: 8deg; }
+.type-legend b { font-family: var(--p-han); color: var(--p-seal-soft); margin-right: 6px; }
+
+/* Sayo at the bench: no card chrome, the bubble on stock paper. */
+.press-today .sayo-card { background: none; border: 0; box-shadow: none; padding: 0; align-self: end; }
+.press-today .sayo-card::before, .press-today .sayo-card::after { display: none; }
+.press-today .sayo-card-head { color: var(--p-stock); text-shadow: 0 1px 2px var(--p-shade); }
+.press-today .sayo-card-tag { color: var(--p-stock); opacity: .85; }
+.press-today .mo-bubble, .focus-layout .mo-bubble {
+  --ink: var(--p-ink); --ink-2: var(--p-ink-2); --ink-3: var(--p-ink-2);
+  background: var(--p-stock); color: var(--p-ink); border: 0; border-radius: 12px; box-shadow: 0 16px 30px -18px var(--p-shade);
+}
+.press-today .mo-bubble .mo-zh, .focus-layout .mo-bubble .mo-zh { font: 400 24px var(--p-han); color: var(--p-ink); }
+.press-today .mo-bubble .mo-py, .focus-layout .mo-bubble .mo-py { font: 600 18px var(--p-py); color: var(--p-sound); }
+.press-today .mo-bubble .mo-en, .focus-layout .mo-bubble .mo-en { font: 400 18px var(--p-latin); color: var(--p-ink-2); }
+.press-today .mo-bubble .mo-voice-hint, .focus-layout .mo-bubble .mo-voice-hint { font: 600 16px var(--p-latin); color: var(--p-hue); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The second sheet: the note, the backup nudge, the plan, the reading and the facts on paper. */
+.press-today > .sayo-note, .press-today > .backup-nudge, .press-today > .today-columns {
+  margin-top: calc(28 * var(--u)); padding: calc(32 * var(--u)) calc(40 * var(--u));
+}
+.press-today > .today-columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: calc(48 * var(--u)); }
+.press-today .section-head h2, .press-today .sayo-note h2 { font: 700 26px var(--p-latin); color: var(--p-ink); }
+.press-today .plan-reason, .press-today .teaser-meta, .press-today .today-facts dd { font-size: 18px; color: var(--p-ink-2); }
+.press-today .plan-text strong { font: 700 20px var(--p-latin); color: var(--p-ink); }
+.press-today .plan-text span { font-size: 18px; color: var(--p-ink-2); }
+.press-today .today-facts dt { font: 600 16px var(--p-latin); color: var(--p-hue); text-transform: none; letter-spacing: 0; }
+.press-today .text-teaser { background: var(--p-field); border: 1px solid rgb(var(--p-ink-rgb) / .18); border-radius: 4px; box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; }
+.press-today .teaser-title, .press-today .teaser-line { color: var(--p-ink); }
+.press-today .minutes-picker { background: none; border: 0; box-shadow: none; }
+.press-today .minutes-picker button { color: var(--p-ink); border: 1.5px solid rgb(var(--p-ink-rgb) / .25); border-radius: 4px; background: var(--p-field); font: 600 16px var(--p-latin); }
+.press-today .minutes-picker button[aria-checked="true"] { background: var(--p-hue); color: var(--p-on-hue); border-color: var(--p-hue-edge); }
+.press-today .text-button { color: var(--p-hue); }
+
+/* ---------- Lessons ---------- */
+.focus-layout { min-height: 100svh; padding: 8px clamp(12px, 3vw, 48px) 48px; }
+.focus-layout .focus-header {
+  position: sticky; top: 8px; z-index: 6; display: flex; align-items: center; gap: 24px;
+  max-width: none; margin: 0 0 calc(24 * var(--u)); padding: 12px 20px; border-radius: 10px; border: 0;
+  background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut)); box-shadow: inset 0 0 0 1px rgb(var(--p-black) / .4);
+  color: var(--p-stock); backdrop-filter: none;
+}
+.focus-layout .focus-header .text-button { color: var(--p-stock); font: 500 17px var(--p-latin); min-height: 44px; }
+.focus-layout .focus-title { flex: 1; font: 500 17px var(--p-latin); color: var(--p-stock); }
+.focus-layout .focus-count { font: 600 17px var(--p-latin); color: var(--p-stock); }
+.focus-layout .lesson-progress {
+  position: sticky; top: 74px; z-index: 6; height: 8px; margin: -24px 20px calc(24 * var(--u)); border-radius: 99px;
+  background: rgb(var(--p-stock-rgb) / .18); overflow: hidden;
+}
+.focus-layout .lesson-progress > div { background: var(--p-focus); transition: transform 240ms var(--p-m); }
+
+/* One proof card for the task; Sayo in her own gutter. Single-glyph kinds add the composing stick. */
+.focus-layout .exercise {
+  position: relative; isolation: isolate; display: grid; max-width: calc(1440 * var(--u)); margin: 0 auto;
+  grid-template-columns: minmax(0, calc(760 * var(--u))) calc(260 * var(--u));
+  grid-template-rows: repeat(5, auto);
+  column-gap: calc(36 * var(--u)); justify-content: center; align-items: start;
+}
+/* Explicit rows so the paper layer and Sayo can span the card without pushing the task down. */
+.focus-layout .exercise > * { grid-column: 1; position: relative; z-index: 1; }
+.focus-layout .exercise > .exercise-head { grid-row: 1; }
+.focus-layout .exercise > .exercise-stage { grid-row: 2; }
+.focus-layout .exercise > .choices { grid-row: 3; }
+.focus-layout .exercise > .exercise-support { grid-row: 4; }
+.focus-layout .exercise > .exercise-footer { grid-row: 5; }
+.focus-layout .exercise::before { content: ""; grid-column: 1; grid-row: 1 / 6; align-self: stretch; z-index: 0; }
+.focus-layout .exercise > .exercise-head { padding: calc(32 * var(--u)) calc(40 * var(--u)) 0; }
+.focus-layout .exercise > .exercise-stage,
+.focus-layout .exercise > .choices,
+.focus-layout .exercise > .exercise-support,
+.focus-layout .exercise > .exercise-footer { padding-left: calc(40 * var(--u)); padding-right: calc(40 * var(--u)); }
+.focus-layout .exercise > .exercise-footer { padding-bottom: calc(32 * var(--u)); }
+.focus-layout .exercise > .lesson-mo { grid-column: 2; grid-row: 1 / 6; align-self: start; position: sticky; top: 110px; left: auto; right: auto; bottom: auto; }
+/* Stick kinds: the prompt leaves the proof and sits in the walnut composing stick on the left. */
+.focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) {
+  grid-template-columns: calc(360 * var(--u)) minmax(0, calc(720 * var(--u))) calc(250 * var(--u));
+}
+.focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > * { grid-column: 2; }
+.focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count)::before { grid-column: 2; }
+.focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .lesson-mo { grid-column: 3; }
+.focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .exercise-stage {
+  grid-column: 1; grid-row: 1 / 6; align-self: start; justify-self: end; padding: calc(22 * var(--u));
+  border-radius: 8px; background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut)); box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .4), 0 30px 40px -24px var(--p-shade);
+}
+.focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .exercise-stage > :is(.big-glyph, .count-dots, .hanzi-stage) {
+  width: calc(330 * var(--u)); aspect-ratio: 1; margin: 0; display: grid; place-items: center; align-content: center; border-radius: 6px; color: var(--p-ink);
+  background:
+    linear-gradient(rgb(var(--p-ink-rgb) / .12), rgb(var(--p-ink-rgb) / .12)) 50% 10% / 1px 80% no-repeat,
+    linear-gradient(rgb(var(--p-ink-rgb) / .12), rgb(var(--p-ink-rgb) / .12)) 10% 50% / 80% 1px no-repeat,
+    linear-gradient(160deg, var(--p-type-face), var(--p-type-face-2));
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 -3px 0 var(--p-type-shoulder) inset, 0 6px 0 var(--p-type-side), 0 10px 14px rgb(var(--p-black) / .45);
+}
+.focus-layout .big-glyph, .focus-layout .big-glyph * { color: var(--p-ink); }
+.focus-layout .glyph-pinyin { font-family: var(--p-py); color: var(--p-sound); }
+
+.focus-layout .exercise-head .eyebrow { display: none; }
+.focus-layout .exercise-head, .focus-layout .exercise-head h1 { text-align: left; justify-items: start; }
+/* GSAP owns the step entrance in v3 (motion.ts); the v2 CSS rise would double it. */
+.focus-layout .exercise-head, .focus-layout .exercise-stage { animation: none; }
+.focus-layout .exercise-head h1 { margin: 0 0 18px; font: 700 calc(40 * var(--u)) / 1.1 var(--p-latin); color: var(--p-ink); letter-spacing: -.01em; text-wrap: balance; }
+.focus-layout .exercise-context { font: 400 20px / 1.45 var(--p-latin); color: var(--p-ink-2); }
+
+/* Choices as type slugs */
+.focus-layout .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.focus-layout .choice {
+  min-height: 76px; padding: 0 18px; gap: 16px; border-radius: 4px; color: var(--p-ink); text-align: left;
+  font: 600 24px var(--p-latin); border: 1px solid rgb(var(--p-ink-rgb) / .18);
+  background: linear-gradient(180deg, var(--p-slug-face), var(--p-slug-face-2));
+  box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset, 0 3px 0 var(--p-slug-side), 0 8px 12px -8px rgb(var(--p-black) / .5);
+  transition: transform 160ms var(--p-e), box-shadow 160ms var(--p-e), background-color 160ms var(--p-e), opacity 160ms var(--p-e);
+}
+.focus-layout .choice:not(:disabled):active { transform: scale(.97); }
+.focus-layout .choice .choice-key { width: 32px; height: 32px; border-radius: 5px; border: 1.5px solid rgb(var(--p-ink-rgb) / .25); background: none; color: var(--p-ink); font: 700 16px var(--p-latin); }
+.focus-layout .choice.selected {
+  border-color: var(--p-hue); color: var(--p-hue); transform: translateY(-4px);
+  background: linear-gradient(180deg, var(--p-hue-soft), var(--p-hue-face-2));
+  box-shadow: 0 -3px 0 var(--p-hue-shoulder) inset, 0 5px 0 var(--p-hue-side), 0 14px 16px -8px rgb(var(--p-black) / .5);
+}
+.focus-layout .choice.selected .choice-key { background: var(--p-hue); border-color: var(--p-hue); color: var(--p-on-ink); }
+.focus-layout .choice.correct { border-color: var(--p-good); color: var(--p-good); background: linear-gradient(180deg, var(--p-good-soft), var(--p-good-face-2)); }
+.focus-layout .choice.correct .choice-key { background: var(--p-good); border-color: var(--p-good); color: var(--p-on-ink); }
+.focus-layout .choice.incorrect { border-color: var(--p-seal); color: var(--p-miss-ink); background: linear-gradient(180deg, var(--p-miss-face), var(--p-miss-face-2)); }
+.focus-layout .choice.incorrect .choice-key { background: var(--p-seal); border-color: var(--p-seal); color: var(--p-on-ink); }
+.focus-layout .choice.dim { opacity: .3; }
+.focus-layout .glyph-choices .choice, .focus-layout .zh-choices .choice { justify-content: center; }
+.focus-layout .choice .stroke-glyph { width: 66px; height: 66px; margin: -6px 0; }
+.focus-layout .choice .stroke-glyph path { fill: currentColor; }
+
+/* The verdict prints on the proof (it stays a live status) */
+.focus-layout .exercise-footer {
+  position: static; inset: auto; transform: none; width: auto; margin: 16px 0 0; padding-top: 0;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  background: none; border: 0; box-shadow: none; backdrop-filter: none;
+}
+.focus-layout .exercise-footer::before, .focus-layout .exercise-footer::after { display: none; }
+.focus-layout .verdict { flex: 1 1 100%; color: var(--p-ink); }
+.focus-layout .exercise-footer.is-right .verdict { padding: 14px 16px; border-radius: 4px; background: var(--p-good-soft); color: var(--p-good); }
+.focus-layout .exercise-footer.is-wrong .verdict { padding: 14px 16px; border-radius: 4px; background: var(--p-miss-wash); color: var(--p-ink); }
+.focus-layout .verdict strong { font: 700 20px var(--p-latin); }
+.focus-layout .verdict-answer, .focus-layout .verdict-evidence { font: 400 20px / 1.45 var(--p-latin); }
+.focus-layout .footer-hint { font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+.focus-layout .exercise-footer > .button { margin-left: auto; }
+.focus-layout .exercise-support .text-button, .focus-layout .exercise-support button { color: var(--p-ink); }
+
+/* The your-choice and answer comparison after a miss */
+.press-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; width: 100%; }
+.focus-layout .verdict-text { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.press-compare figure { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px; border-radius: 4px; background: rgb(var(--p-white) / .55); min-width: 0; }
+.press-compare .type-block { width: 80px; flex: none; }
+.press-compare figcaption { font: 400 18px var(--p-latin); color: var(--p-ink); min-width: 0; }
+.press-compare figcaption b { display: block; font: 600 16px var(--p-latin); color: var(--p-ink-2); }
+.press-compare .py { font-family: var(--p-py); color: var(--p-sound); }
+
+/* The print */
+.focus-layout :is(.lesson-done, .level-up) {
+  --ink: var(--p-ink); --ink-2: var(--p-ink-2); --ink-3: var(--p-ink-2); --accent: var(--p-hue); --on-accent: var(--p-on-hue);
+  max-width: calc(840 * var(--u)); margin: 0 auto; padding: calc(40 * var(--u)); text-align: center; color: var(--p-ink);
+  background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2)); border-radius: 3px;
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 30px 40px -22px rgb(var(--p-black) / .75);
+}
+.focus-layout :is(.lesson-done, .level-up) h1 { font: 700 calc(36 * var(--u)) / 1.1 var(--p-latin); color: var(--p-ink); }
+.press-recap { display: grid; grid-template-columns: repeat(2, max-content); justify-content: center; gap: 6px 32px; margin: 12px 0 0; padding: 0; list-style: none; font: 400 20px var(--p-latin); color: var(--p-ink-2); text-align: left; counter-reset: r; }
+.press-recap li { counter-increment: r; }
+.press-recap li::before { content: counter(r) " · "; color: var(--p-hue); font-weight: 600; }
+.press-recap b { font-family: var(--p-han); color: var(--p-ink); }
+.press-seal { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 8px; border: 3px solid var(--p-seal); color: var(--p-seal); font: 900 28px var(--p-han); rotate: -2deg; background: rgb(var(--p-white) / .35); }
+
+/* ---------- Phone ---------- */
+@media (max-width: 899px) {
+  :root { --u: 1px; }
+  html[data-route="today"] body, body:has(.focus-layout) { background-position: 30% 85%; background-attachment: scroll; }
+  .press-bench { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-height: 0; padding-top: 8px; }
+  .press-proof { padding: 18px; }
+  .press-today h1 { font-size: 28px; }
+  .press-today .lead-glyph { display: none; }
+  .press-today .lead-copy h2 { font-size: 26px; }
+  .press-today .lead-copy > p:not(.lead-meta) { font-size: 18px; }
+  .press-today .dateline span { display: block; margin: 4px 0 0; }
+  .type-case { gap: 6px; padding: 8px; transform: rotateX(26deg); }
+  .press-today .sayo-card { order: 3; }
+  .press-today > .sayo-note, .press-today > .backup-nudge, .press-today > .today-columns { padding: 18px; margin-top: 16px; }
+  .press-today > .today-columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .focus-layout .focus-header { padding: 8px 12px; gap: 12px; }
+  .focus-layout .lesson-progress { top: 66px; margin: -18px 12px 16px; }
+  .focus-layout .exercise, .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) { grid-template-columns: minmax(0, 1fr); }
+  .focus-layout .exercise > *, .focus-layout .exercise::before,
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > *,
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count)::before { grid-column: 1; }
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) { grid-template-rows: auto repeat(5, auto); }
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .exercise-head { grid-row: 2; }
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .choices { grid-row: 3; }
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .exercise-support { grid-row: 4; }
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .exercise-footer { grid-row: 5; }
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .exercise-stage { grid-row: 1; justify-self: center; padding: 8px; margin-bottom: 12px; }
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .exercise-stage > :is(.big-glyph, .count-dots, .hanzi-stage) { width: 120px; }
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count)::before { grid-row: 2 / 6; }
+  .focus-layout .exercise > .lesson-mo,
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count) > .lesson-mo { grid-column: 1; grid-row: 6; position: relative; top: auto; justify-self: end; }
+  .focus-layout .exercise > .exercise-head { padding: 18px 18px 0; }
+  .focus-layout .exercise > :is(.exercise-stage, .choices, .exercise-support, .exercise-footer) { padding-left: 18px; padding-right: 18px; }
+  .focus-layout .exercise-head h1 { font-size: 28px; }
+  .focus-layout .choice { min-height: 56px; font-size: 20px; gap: 10px; padding: 0 12px; }
+  .focus-layout .choice .stroke-glyph { width: 50px; height: 50px; margin: -4px 0; }
+  .press-compare figure { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .press-compare .type-block { width: 64px; }
+  .press-compare figcaption { font-size: 18px; white-space: normal; }
+  .press-recap { grid-template-columns: max-content; font-size: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proof .button, .focus-layout .choice, .focus-layout .lesson-progress > div { transition: box-shadow 160ms ease, background-color 160ms ease; }
+  .proof .button:not(:disabled):active, .focus-layout .choice:not(:disabled):active { transform: none; }
+  .focus-layout .choice.selected { transform: none; }
+}
+
+/* Character anatomy on the proof: ink, not the v2 light text. */
+.focus-layout .exercise :is(.anatomy-meaning, .anatomy-words dt, .anatomy-parts, .meet h2) { color: var(--p-ink); }
+
+/* The print's recap */
+.print-recap { display: grid; justify-items: center; gap: 10px; margin: 8px 0 14px; }
+.print-back { margin: 0; font: 400 20px var(--p-latin); color: var(--p-ink); }
+.print-back [lang] { font-family: var(--p-han); font-weight: 600; }
+
+.focus-layout .verdict-icon { display: none; }
+.focus-layout .big-glyph .speakable { display: grid; place-items: center; width: 100%; height: 100%; background: none; border: 0; padding: 0; }
+.focus-layout .big-glyph .glyph-strokes { width: 76%; height: 76%; }
+.focus-layout .big-glyph .glyph-strokes path { fill: var(--p-ink); }
+.focus-layout .big-glyph .stroke-glyph.is-text { font: 600 calc(230 * var(--u)) / 1 var(--p-han); }
+
+/* Shell (nav option 1): the masthead and the phone tab bar set in the press's Latin face. */
+.masthead .main-nav button, .masthead .desktop-more, .tabbar button { font-family: var(--p-latin); font-weight: 600; font-size: 17px; }
+.tabbar { background: var(--p-ground); }
+.study-menu nav button { font-family: var(--p-latin); }
+
+/* ---------- Fix batch 1 (design review, 24 Dec) ---------- */
+/* Today lead tile: the character from its strokes, the gloss below it. */
+.press-today .lead-glyph { grid-template-rows: 1fr auto; padding: 10px 0 8px; }
+.press-today .lead-glyph .lead-strokes { width: 70%; height: auto; aspect-ratio: 1; }
+.press-today .lead-glyph .lead-strokes path { fill: var(--p-ink); }
+.press-today .lead-glyph .stroke-glyph.is-text { font: 600 calc(64 * var(--u)) / 1 var(--p-han); }
+/* One Sayo per screen: the bench Sayo carries her line; the note keeps its seal, copy and actions. */
+.press-today .note-mo { display: none; }
+.press-today .sayo-card-head { font: 600 18px var(--p-latin); }
+.press-today .sayo-card-tag { display: none; }
+.press-today input, .press-today select { font-family: var(--p-latin); font-size: 18px; }
+/* Pinyin in the face that carries every tone mark (tone colours stay: a learning setting). */
+.press-today :is(.pinyin, .mo-py), .focus-layout :is(.pinyin, .mo-py, .glyph-pinyin, .anatomy-pinyin) { font-family: var(--p-py); font-weight: 500; letter-spacing: 0; }
+
+/* Lessons: Sayo at bench scale with her line; smaller on phones. */
+.focus-layout .lesson-mo { --mascot-size: 250px; }
+.focus-layout .lesson-mo .mo-says { align-items: center; }
+/* Meet: the stroke stage in the composing stick, the anatomy on the proof (display: contents lifts both into the grid). */
+.focus-layout .exercise.kind-meet { grid-template-columns: calc(360 * var(--u)) minmax(0, calc(720 * var(--u))) calc(250 * var(--u)); }
+.focus-layout .exercise.kind-meet > * { grid-column: 2; }
+.focus-layout .exercise.kind-meet::before { grid-column: 2; }
+.focus-layout .exercise.kind-meet > .lesson-mo { grid-column: 3; }
+.focus-layout .exercise.kind-meet > .exercise-stage, .focus-layout .exercise.kind-meet .meet { display: contents; }
+.focus-layout .exercise.kind-meet .hanzi-stage {
+  grid-column: 1; grid-row: 1 / 6; align-self: start; justify-self: end; margin: 0; padding: calc(22 * var(--u));
+  border-radius: 8px; background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut)); box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .4), 0 30px 40px -24px var(--p-shade);
+  --ink: var(--p-ink); --accent: var(--p-hue); --writer-outline: var(--p-writer-line); --paper-deep: var(--p-type-face); --sheet: var(--p-type-face);
+}
+.focus-layout .exercise.kind-meet .hanzi-grid { border-radius: 6px; background: linear-gradient(160deg, var(--p-type-face), var(--p-type-face-2)); box-shadow: 0 1px 0 var(--p-highlight) inset, 0 -3px 0 var(--p-type-shoulder) inset, 0 6px 0 var(--p-type-side); }
+.focus-layout .exercise.kind-meet .stage-action { color: var(--p-stock); font: 600 16px var(--p-latin); }
+.focus-layout .exercise.kind-meet .anatomy { grid-column: 2; grid-row: 2; padding: 0 calc(40 * var(--u)); position: relative; z-index: 1; }
+/* No uppercase eyebrows on the proof: sentence-case labels at 16px. */
+.focus-layout :is(.note-kind, .part-role, .anatomy-label, .anatomy-whole span) { font: 600 16px var(--p-latin); letter-spacing: 0; text-transform: none; }
+
+/* The study desk (More): a paper sheet of tiles, two columns. */
+.study-menu { color: var(--p-ink); background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2)); border: 0; border-radius: 6px; box-shadow: 0 30px 60px -20px var(--p-shade); padding: 28px 32px; width: min(640px, calc(100vw - 24px)); }
+.study-menu::backdrop { background: rgb(var(--p-night-rgb) / .6); }
+.study-menu header h2 { font: 700 30px var(--p-latin); color: var(--p-ink); }
+.study-menu header .icon-button { color: var(--p-ink); }
+.study-menu nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.study-menu nav button {
+  display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 14px; border-radius: 4px; text-align: left;
+  color: var(--p-ink); font: 600 18px var(--p-latin); border: 1px solid rgb(var(--p-ink-rgb) / .18);
+  background: linear-gradient(180deg, var(--p-slug-face), var(--p-slug-face-2)); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset;
+}
+.study-menu nav button span[lang] { font: 600 22px var(--p-han); color: var(--p-hue); min-width: 1.6em; }
+.study-menu nav button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 899px) {
+  .focus-layout .lesson-mo { --mascot-size: 110px !important; }
+  .focus-layout .lesson-mo .mascot { --mascot-size: 110px !important; }
+  .focus-layout .exercise.kind-meet { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto repeat(5, auto); }
+  .focus-layout .exercise.kind-meet > *, .focus-layout .exercise.kind-meet::before { grid-column: 1; }
+  .focus-layout .exercise.kind-meet > .exercise-head { grid-row: 2; }
+  .focus-layout .exercise.kind-meet .hanzi-stage { grid-column: 1; grid-row: 1; justify-self: center; padding: 8px; margin-bottom: 12px; }
+  .focus-layout .exercise.kind-meet .anatomy { grid-column: 1; grid-row: 3; padding: 0 18px; }
+  .focus-layout .exercise.kind-meet::before { grid-row: 2 / 6; }
+  .focus-layout .exercise.kind-meet > .exercise-footer { grid-row: 5; }
+  .focus-layout .exercise.kind-meet > .lesson-mo { grid-column: 1; grid-row: 6; }
+  .study-menu { padding: 20px 16px; }
+  .study-menu nav { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+
+/* ---------- Polish batch (impeccable critique, 24 Dec) ---------- */
+/* The footer sizes to its content every step (v2's min-height only ever grew). */
+.focus-layout .exercise-footer { min-height: 0 !important; }
+/* Choices lay out as a row at every width (v2's grid collapsed the text column at 1024). */
+.focus-layout .choice { display: flex; align-items: center; }
+.focus-layout .choice .choice-text { min-width: 0; }
+/* The comparison stacks before its captions can collapse. */
+.press-compare { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.press-compare figure { grid-template-columns: auto minmax(9ch, 1fr); }
+.press-why { display: block; margin-top: 4px; font: 400 20px / 1.45 var(--p-latin); color: var(--p-ink); }
+.press-why [lang] { font-family: var(--p-han); font-weight: 600; }
+/* Count dots in ink, as in the prototype. */
+.focus-layout .count-dots i { background: var(--p-ink); }
+/* Desk tiles: a fixed column for the Chinese mark, so the English labels line up. */
+.study-menu nav button span[lang] { flex: none; width: 2.4em; text-align: center; }
+/* Desktop nav: the study mode's Chinese mark beside its name. */
+.masthead .main-nav .nav-zh { font: 400 17px var(--p-han); margin-right: 6px; }
+/* No v2 glow behind Sayo on the bench. */
+.press-today .sayo-card *::before { background: none !important; border: 0 !important; }
+@media (max-width: 899px) {
+  /* Phone lessons: pull the stage up and keep the choices compact so Check stays in reach. */
+  .focus-layout .lesson-progress { margin-bottom: 8px; }
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count, .kind-meet) .exercise-stage,
+  .focus-layout .exercise.kind-meet .hanzi-stage { margin-bottom: 8px; }
+  .focus-layout .choice { min-height: 56px; max-height: 96px; }
+  .focus-layout .exercise-head h1 { margin-bottom: 10px; }
+}
+
+/* ---------- Polish batch 2 (re-critique, 24 Dec) ---------- */
+/* Miss comparison: two compact stacked blocks side by side at every width, so Continue stays near. */
+.press-compare { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 6px 0; }
+.press-compare figure { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 6px; padding: 8px; }
+.press-compare .type-block { width: 56px; }
+/* Today's lead tile: the strokes shrink to fit, so the gloss never sits on the glyph. */
+.press-today .lead-glyph { grid-template-rows: minmax(0, 1fr) auto; }
+.press-today .lead-glyph .lead-strokes { width: auto; height: 100%; max-width: 70%; min-height: 0; }
+.press-today .lead-glyph-gloss { font-size: 16px; }
+@media (max-width: 899px) {
+  /* The first Today screen: the type case and its legend clear the tab bar. */
+  .press-today .press-proof { padding-block: 18px; }
+  .press-today .today-head { margin-bottom: 12px; }
+  .press-today .lead-actions { margin-bottom: 14px; }
+  .press-today .lead-copy h2 { margin: 0 0 4px; }
+  .press-today .lead-copy .lead-meta { margin: 0 0 6px; }
+  .press-today .lead-copy p { margin-block: 0; }
+  .press-today .type-legend { margin-top: 10px; }
+}
+
+/* Choice columns stay equal and inside the paper, whatever the verdict marks add (critique B, 1024). */
+.focus-layout .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.focus-layout .choice { min-width: 0; }
+
+/* Narrow desktop windows (900-1199px): fixed side columns, so the proof keeps room for whole words and Sayo's bubble reads in lines, not single words. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count, .kind-meet) { grid-template-columns: 210px minmax(0, 1fr) 200px; }
+  .focus-layout .lesson-mo { --mascot-size: 160px; }
+  .focus-layout .lesson-mo .mo-says { flex-direction: column; }
+  .focus-layout .lesson-mo .mo-bubble { width: 100%; max-width: 200px; }
+  .focus-layout .choice { padding-inline: 12px; }
+}
+
+/* ---------- Design review fixes (design review 6.5/10, 24 Dec) ---------- */
+/* 1. Check in view: v2's 28px row gap ran four times down the card; the empty verdict forced Check onto its own row. */
+.focus-layout .exercise { row-gap: 12px; }
+.focus-layout .exercise-footer { margin-top: 0; }
+.focus-layout .exercise-footer:not(.is-right):not(.is-wrong) .verdict { flex: 1 1 0; min-width: 0; }
+.focus-layout .exercise-head h1 { margin-bottom: 8px; }
+/* 4. Sayo's line floats above her, its tail pointing down at her (DESIGN.md: "On desktop it floats above her"). */
+.press-today .sayo-card .mo-says.is-card { gap: 14px; }
+.press-today .sayo-card .mo-bubble { order: -1; position: relative; }
+.press-today .sayo-card .mo-says.is-card .mascot { order: 1; }
+.press-today .sayo-card .mo-bubble::after {
+  display: block; content: ""; position: absolute; left: calc(50% - 7px); bottom: -7px; width: 14px; height: 14px;
+  background: var(--p-stock); border: 0; transform: rotate(45deg);
+}
+/* 9. One button shape: quiet buttons are 4px with a 1.5px rule; Hear Sayo is a plain link. */
+.proof .audio-chip.has-label, .press-today .audio-chip.has-label, .focus-layout .audio-chip.has-label { border-radius: 4px; }
+.press-today .sayo-card .mo-voice-hint { padding: 0; border-radius: 0; box-shadow: none; background: none; }
+/* 10. Save and exit keeps a full 44px target on the phone, where it is the arrow alone. */
+.focus-layout .focus-header .text-button { min-width: 44px; justify-content: center; }
+/* 11. The miss heading stays ink; red belongs to the seal and the miss wash, so tone 1 doesn't echo it. */
+.focus-layout .exercise-footer.is-wrong .verdict strong { color: var(--p-ink); }
+/* 6. Proof meta at secondary weight, the next character in its own line. */
+.press-today .lead-copy .lead-meta { font: 400 17px / 1.4 var(--p-latin); color: var(--p-ink-2); }
+.press-today .lead-next { margin: 0 0 6px; font: 400 20px / 1.4 var(--p-latin); color: var(--p-ink); }
+.press-today .lead-next [lang] { font: 600 22px var(--p-han); }
+/* 12. The tile gloss sits on paper, clear of the guide line. */
+.press-today .lead-glyph-gloss { position: relative; z-index: 1; padding: 0 6px; background: var(--p-paper); }
+/* 2. Narrow desktop windows: proof and type case stack in one column, Sayo stands beside them. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .press-bench { grid-template-columns: minmax(0, 1fr) 240px; align-items: end; }
+  .press-bench > .press-proof { grid-column: 1; grid-row: 1; }
+  .press-bench > .type-case-wrap { grid-column: 1; grid-row: 2; justify-self: start; width: min(100%, 560px); }
+  .press-bench > .sayo-card { grid-column: 2; grid-row: 1 / 3; }
+}
+@media (max-width: 899px) {
+  .focus-layout .exercise { row-gap: 10px; }
+  /* 3. Phone first screen: Continue and Hear share a row; the description gives way so the type case shows. */
+  .press-today .lead-cont-title, .press-today .lead-desc { display: none; }
+  .press-today .lead-actions { flex-wrap: nowrap; }
+  .press-today .lead-next { font-size: 18px; }
+}
+@media (max-width: 899px) {
+  .focus-layout .exercise-footer:not(.is-right):not(.is-wrong) .verdict { flex: 0 0 0; }
+  .focus-layout .exercise-footer .button { flex: 1 1 auto; }
+}
+/* Proof copy rhythm: meta, next character and description read as one block. */
+.press-today .lead-copy > p.lead-meta { margin: 4px 0 0; }
+.press-today .lead-copy > p.lead-next { margin: 8px 0 0; }
+.press-today .lead-copy > p.lead-desc { margin: 10px 0 0; }
+@media (min-width: 900px) and (max-width: 1199px) {
+  /* Sayo stands at the top of her column, so her line and her art stay above the fold. */
+  .press-bench > .sayo-card { align-self: start; }
+}
+.press-today .lead-copy { gap: 0; }
+
+/* ---------- Design review round 2 fixes (7.5/10, 24 Dec) ---------- */
+/* 1/2. One action layout at every size: Review alone on its row, then Continue and Hear. */
+.press-today .lead-actions { flex-wrap: wrap !important; }
+.press-today .lead-break { flex-basis: 100%; height: 0; }
+@media (max-width: 899px) {
+  .press-today .lead-actions .lead-review { flex: 1 1 100%; }
+}
+/* 3. Bench seals in the seal colour (DESIGN.md: seals carry a character you've met). */
+.stamp { border-color: var(--p-seal) !important; color: var(--p-seal) !important; background: rgb(var(--p-white) / .08) !important; box-shadow: none !important; text-shadow: none !important; }
+/* 4. The progress rail sits inside the walnut header, under its title. */
+.focus-layout .focus-header { padding-bottom: 24px; margin-bottom: 0; }
+.focus-layout .lesson-progress { top: 62px; z-index: 7; height: 6px; margin: -20px 40px calc(28 * var(--u)); }
+@media (max-width: 899px) {
+  .focus-layout .focus-header { padding-bottom: 20px; }
+  .focus-layout .lesson-progress { top: 54px; margin: -16px 20px 14px; }
+}
+/* 6. Sayo scales with the window like the prototype, never smaller than before. */
+@media (min-width: 900px) {
+  .press-today .sayo-card .mascot { --mascot-size: max(190px, calc(320 * var(--u))) !important; }
+  .focus-layout .lesson-mo .mascot { --mascot-size: max(250px, calc(250 * var(--u))) !important; }
+}
+/* 7. A raised block in the second row lifts less, so it never covers the block above it. */
+.type-cell.raised.row-2 .type-block { transform: translateY(-10%) scale(1.08); }
+/* 8. Latin display text is Besley inside v3 surfaces (the plan numbers read --font-display). */
+.press-today, .focus-layout, .study-menu { --font-display: var(--p-latin); }
+/* 10. 44px touch targets on every v3 control. */
+.masthead .streak-chip, .masthead .icon-button, .study-menu .icon-button { min-height: 44px; min-width: 44px; }
+.press-today .minutes-picker button, .press-today .text-button, .focus-layout .exercise-support .text-button { min-height: 44px; }
+/* 12. The sealed note: a type block under the 明 seal. */
+.sayo-note.is-sealed .note-seal { background: none; border: 0; box-shadow: none; }
+.sealed-block { position: relative; display: grid; place-items: center; width: 72px; aspect-ratio: 1; }
+.sealed-block .press-seal { width: 52px; height: 52px; font-size: 26px; }
+/* Sayo's column grows with the bench (v2 capped the card at 300px). */
+@media (min-width: 900px) { .press-today .sayo-card { max-width: none; width: 100%; } }
+@media (min-width: 900px) {
+  /* The composing stick spans the card; its extra height goes below the footer, never between the question and its choices. */
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count, .kind-meet) { grid-template-rows: repeat(4, auto) 1fr; }
+}
+
+/* ---------- Design review round 3 minors (8.5/10, 24 Dec) ---------- */
+/* 1. Minutes keep hugging their numbers, at a 44px floor. */
+.press-today .minutes-picker button { min-width: 44px; }
+/* 2. The verdict scrolls into view below the sticky header, so "Not quite." is never hidden under it. */
+.focus-layout .exercise-footer { scroll-margin-top: 92px; scroll-margin-bottom: 12px; }
+/* 3. Sayo's line keeps its English on the phone; only the pinyin waits for a tap. */
+.focus-layout .lesson-mo .is-collapsible:not(.is-expanded) .mo-en { display: block; }
+/* 4. Hear matches Continue's height on Today's action row. */
+.press-today .lead-actions .audio-chip.has-label { min-height: 56px; }
+@media (min-width: 900px) {
+  /* 5. When the stick is taller than the proof, Check sits at the card's foot instead of leaving paper below it. */
+  .focus-layout .exercise:is(.kind-glyph, .kind-read, .kind-pick, .kind-count, .kind-meet) > .exercise-footer { align-self: end; }
+}
+
+/* ---------- impeccable polish (audit 17/20, 24 Dec) ---------- */
+/* P1: the active tab's Chinese label reads on the dark bar (axe 1.4.3); the light focus blue clears 4.5:1 there. */
+.tabbar .active .tab-zh { color: var(--p-focus); }
+/* P2: 44px targets for the verdict's audio button and the desktop More button. */
+.focus-layout .verdict .audio-chip { min-width: 44px; min-height: 44px; }
+.masthead .desktop-more { min-height: 44px; }
+/* Browser surfaces carry the palette on the shell as well as the paper. */
+.masthead ::selection, .tabbar ::selection, .study-menu ::selection { background: var(--p-hue-face-2); color: var(--p-ink); }
+.study-menu input { caret-color: var(--p-hue); accent-color: var(--p-hue); }
+@media (min-width: 900px) {
+  /* Tall windows: the card sits lower by a share of the spare height (window height only, so a growing verdict never moves it). The space under it is where the verdict prints. */
+  .focus-layout > .exercise { margin-top: clamp(0px, calc((100dvh - 640px) * .3), 200px); }
+}
+/* Character choices ("Which one means four?"): four square slugs in a row on desktop, so Check stays in view at 1366×650. */
+.focus-layout .glyph-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.focus-layout .glyph-choices .choice { aspect-ratio: 1; max-height: 132px; min-height: 0; }
+@media (max-width: 899px) {
+  .focus-layout .glyph-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .focus-layout .glyph-choices .choice { aspect-ratio: 5 / 3; max-height: 104px; }
+}
+/* The key badge sits in the slug's corner, clear of the glyph. */
+.focus-layout .glyph-choices .choice-key { top: 6px; left: 6px; width: 26px; height: 26px; font-size: 14px; }
+.focus-layout .glyph-choices .choice .stroke-glyph { margin: 12px 0 0 8px; }
+/* Until the learner's record loads, the bench keeps its space but shows nothing stale. */
+.press-today:not([data-ready]) .press-bench { visibility: hidden; }
+.focus-layout .glyph-choices .choice .stroke-glyph { margin: 18px 0 0 14px; }
+
+/* ---------- Notes on the recording (24 Dec) ---------- */
+/* 1. Reading text on the proof meets the desktop floor: 20px reading, 16px labels. */
+@media (min-width: 900px) {
+  .focus-layout .exercise :is(.anatomy-whole, .anatomy-note, .anatomy-meta, .anatomy-words dd, .press-why, .verdict-evidence, .verdict-answer) { font-size: 20px; line-height: 1.5; }
+  .focus-layout .exercise .anatomy-words dt { font-size: 24px; }
+  .focus-layout .exercise .anatomy-meaning { font-size: 24px; }
+}
+/* 4. One label style: "One picture", "Origin" and "Usage" share case, weight and colour. */
+.focus-layout :is(.note-kind, .anatomy-whole span) { color: var(--p-hue); margin-right: 8px; }
+/* 5. The type-case legend sits on a dark chip, so it reads on the wood. */
+.type-legend { width: fit-content; margin-inline: auto; padding: 6px 14px; border-radius: 4px; background: rgb(var(--p-night-rgb) / .72); color: var(--p-stock); text-shadow: none; }
+@media (max-width: 899px) {
+  /* 2. A new character's Continue stays in reach at the bottom of the phone screen. */
+  .focus-layout .exercise.kind-meet > .exercise-footer {
+    position: sticky; bottom: 0; z-index: 5; padding-top: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 900px) {
+  /* Short desktop windows too: a new character's Continue stays at the foot of the window until the card's own foot arrives. */
+  .focus-layout .exercise.kind-meet > .exercise-footer {
+    position: sticky; bottom: 0; z-index: 5; padding-top: 14px;
+  }
+}
+
+/* The pinned footer gets its paper fade only while the card scrolls under it (data-stuck, set by an IntersectionObserver). The fade ends on the card's own foot colour. */
+.focus-layout .exercise.kind-meet > .exercise-footer[data-stuck] { background: linear-gradient(180deg, rgb(var(--p-white) / 0), var(--p-paper-2) 32%); }
+/* A miss says it once: the sentence carries the answer and its sound, so the separate answer line gives way. */
+.focus-layout .verdict:has(.press-why) .verdict-answer { display: none; }
+.press-why .audio-control { display: inline-flex; vertical-align: middle; margin-left: 4px; }
+@media (max-width: 899px) and (max-height: 720px) {
+  /* Short phones: a smaller stroke stage, so the meaning sits above the pinned Continue.
+     Its label and error line are scaled back up by the same factor, so they stay at 16px (and the button at 44px). */
+  .focus-layout .exercise.kind-meet .hanzi-stage { zoom: .75; }
+  .focus-layout .exercise.kind-meet .hanzi-stage :is(.stage-action, .inline-error) { font-size: calc(16px / .75); }
+  .focus-layout .exercise.kind-meet .hanzi-stage .stage-action { min-height: calc(44px / .75); white-space: nowrap; }
+}
+/* "Watch the strokes" is a full 44px target at every size (v2 had 36px). */
+.focus-layout .exercise.kind-meet .stage-action { min-height: 44px; }
+
+/* =========================================================================================
+   Group 2: Read (the type cabinet), Listen (the galley read aloud), Speak (the rehearsal script).
+   Spec FR-010..014. Same world as group 1: bench art, paper proofs, metal type, one Sayo per screen.
+   ========================================================================================= */
+html[data-route="read"] body, html[data-route="learn"] body, html[data-route="speak"] body {
+  background: url("/art/bench.jpg") center / cover no-repeat fixed, var(--p-ground);
+}
+html[data-route="read"] body::before, html[data-route="learn"] body::before, html[data-route="speak"] body::before { display: none; }
+.main-content:has(.press-page) { max-width: none; padding-inline: 48px; }
+.press-page { font-family: var(--p-latin); max-width: calc(1600 * var(--u)); margin: 0 auto; }
+.press-page .nw { white-space: nowrap; }
+.press-page ::selection { background: var(--p-hue-face-2); color: var(--p-ink); }
+.press-page input { caret-color: var(--p-hue); accent-color: var(--p-hue); }
+.press-page :focus-visible { outline: 3px solid var(--p-focus); outline-offset: 3px; }
+
+/* Paper surfaces and their dark-on-paper tokens (as on Today). */
+.press-page :is(.page-proof, .cab-drawer.is-open .drawer-body, .reading-list, .char-wall-layout, .listen-units, .journey, .conversation-space, .scenario-panel, .mo-bubble) {
+  --t1: var(--p-tone-1); --t2: var(--p-tone-2); --t3: var(--p-tone-3); --t4: var(--p-tone-4); --t5: var(--p-tone-5);
+  --ink: var(--p-ink); --ink-2: var(--p-ink-2); --ink-3: var(--p-ink-2); --ink-4: var(--p-ink-4);
+  --paper: var(--p-paper); --paper-deep: var(--p-paper-2); --sheet: var(--p-field); --sheet-2: var(--p-paper-2);
+  --rule: rgb(var(--p-ink-rgb) / .16); --rule-strong: rgb(var(--p-ink-rgb) / .34);
+  --accent: var(--p-hue); --accent-hover: var(--p-hue-edge); --accent-wash: var(--p-hue-soft); --on-accent: var(--p-on-hue);
+  --hue: var(--p-hue); --hue-wash: var(--p-hue-soft); --hue-glow: transparent;
+  --good: var(--p-good); --good-wash: var(--p-good-soft); --bad: var(--p-miss-ink); --bad-wash: var(--p-miss-face);
+  --sound: var(--p-sound); --glass: var(--p-paper); --writer-outline: var(--p-writer-line);
+  color: var(--p-ink);
+}
+.press-page :is(.page-proof, .cab-drawer.is-open .drawer-body, .reading-list, .char-wall-layout, .listen-units, .journey, .conversation-space, .scenario-panel) {
+  background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2));
+  border: 0; border-radius: 3px;
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 2px 0 rgb(var(--p-black) / .08), 0 30px 40px -22px rgb(var(--p-black) / .75), 0 8px 14px -8px rgb(var(--p-black) / .5);
+}
+.press-page .mo-bubble { background: var(--p-stock); border: 0; border-radius: 12px; box-shadow: 0 16px 30px -18px var(--p-shade); }
+.press-page .mo-bubble .mo-zh { font: 400 24px var(--p-han); color: var(--p-ink); }
+.press-page .mo-bubble .mo-py { font: 600 18px var(--p-py); }
+.press-page .mo-bubble .mo-en { font: 400 18px var(--p-latin); color: var(--p-ink-2); }
+.press-page .mo-bubble .mo-voice-hint { font: 600 16px var(--p-latin); color: var(--p-hue); text-decoration: underline; text-underline-offset: 3px; padding: 0; box-shadow: none; background: none; border-radius: 0; }
+.press-page .mo-bubble::after { background: var(--p-stock); border: 0; }
+
+/* Buttons on paper: one filled section-hue action, quiet ruled secondaries (group 1 rules). */
+.press-page .button {
+  min-height: 56px; padding: 0 26px; border-radius: 4px; white-space: nowrap; font: 700 18px var(--p-latin); letter-spacing: 0;
+  background: var(--p-hue); color: var(--p-on-hue); border: 1px solid var(--p-hue-edge);
+  box-shadow: 0 1px 0 rgb(var(--p-white) / .18) inset, 0 -3px 0 rgb(var(--p-black) / .28) inset, 0 3px 0 var(--p-hue-edge), 0 10px 16px -10px rgb(var(--p-black) / .7);
+  transition: transform 160ms var(--p-e), box-shadow 160ms var(--p-e);
+}
+.press-page .button.secondary { background: transparent; color: var(--p-ink); border: 1.5px solid rgb(var(--p-ink-rgb) / .35); box-shadow: none; }
+.press-page .button:not(:disabled):active { transform: scale(.97); }
+.press-page .button:disabled { background: var(--p-type-face-2); color: rgb(var(--p-ink-rgb) / .62); border-color: rgb(var(--p-ink-rgb) / .2); box-shadow: none; }
+.press-page .text-button { min-height: 44px; font: 600 17px var(--p-latin); color: var(--p-hue); }
+.press-page .audio-chip.has-label { border-radius: 4px; min-height: 44px; }
+
+/* The page head: a proof strip on the bench, Sayo beside it. No eyebrow. */
+.press-page .page-bench { display: grid; grid-template-columns: minmax(0, 1fr) calc(300 * var(--u)); gap: calc(36 * var(--u)); align-items: end; padding-top: calc(28 * var(--u)); margin-bottom: calc(28 * var(--u)); }
+.press-page .page-proof { padding: calc(36 * var(--u)) calc(44 * var(--u)); margin: 0; max-width: none; }
+.press-page .page-proof .eyebrow { display: none; }
+.press-page .page-proof h1 { margin: 0; font: 700 calc(44 * var(--u)) / 1.08 var(--p-latin); letter-spacing: -.02em; color: var(--p-ink); text-wrap: balance; }
+.press-page .page-proof h1::after { display: none; }
+.press-page .page-proof :is(.lede, p) { margin: 12px 0 0; font: 400 20px / 1.5 var(--p-latin); color: var(--p-ink-2); max-width: 62ch; }
+.press-page .read-tally { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 18px; font: 400 17px var(--p-latin); color: var(--p-ink-2); }
+.press-page .read-tally strong { font: 700 28px var(--p-latin); color: var(--p-ink); margin-right: 6px; }
+.press-page .page-sayo { align-self: end; }
+.press-page .page-sayo .mascot { --mascot-size: max(170px, calc(260 * var(--u))) !important; }
+.press-page .page-sayo .mo-says.is-card { gap: 14px; }
+.press-page .page-sayo .mo-bubble { order: -1; position: relative; width: 100%; padding: 12px 14px; text-align: center; }
+.press-page .page-sayo .mo-bubble::after { display: block; content: ""; position: absolute; left: calc(50% - 7px); bottom: -7px; width: 14px; height: 14px; transform: rotate(45deg); }
+.press-page .page-sayo .mo-says.is-card .mascot { order: 1; }
+.press-page .page-sayo .mo-says.is-card .mascot::before { background: none !important; border: 0 !important; }
+
+/* Paper tabs on the cabinet (Read) and level tabs (Listen, Speak). */
+.press-page .tabs { display: flex; gap: 6px; margin: 0 0 -1px; border: 0; padding-left: 12px; }
+.press-page .tabs button {
+  min-height: 48px; padding: 0 20px; border-radius: 6px 6px 0 0; border: 0; font: 600 18px var(--p-latin);
+  background: var(--p-paper-3); color: var(--p-ink-2); box-shadow: inset 0 -3px 0 rgb(var(--p-black) / .12);
+}
+.press-page .tabs button[aria-selected="true"] { background: var(--p-paper); color: var(--p-ink); box-shadow: none; }
+.press-page .tabs button::after { display: none; }
+.press-page .level-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.press-page .level-strip button {
+  min-height: 44px; padding: 0 16px; border-radius: 4px; font: 600 16px var(--p-latin);
+  background: var(--p-type-face); color: var(--p-ink); border: 1px solid rgb(var(--p-ink-rgb) / .18);
+  box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset;
+}
+.press-page .level-strip button[aria-pressed="true"] { background: var(--p-hue); color: var(--p-on-hue); border-color: var(--p-hue-edge); box-shadow: 0 -3px 0 var(--p-hue-edge) inset; }
+
+/* ---------- The cabinet (PathMap): drawers, slips ---------- */
+.press-page .cabinet { list-style: none; margin: 0; padding: calc(18 * var(--u)); display: grid; gap: 10px; border-radius: 10px;
+  background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut)); box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .4), 0 30px 40px -24px var(--p-shade); }
+.press-page .cabinet.is-single { background: none; box-shadow: none; padding: 0; }
+.press-page .cab-drawer { list-style: none; }
+.press-page .drawer-front {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 18px; width: 100%; min-height: 64px;
+  padding: 12px 20px; border-radius: 6px; border: 0; text-align: left; color: var(--p-stock);
+  background: linear-gradient(180deg, var(--p-well), var(--p-walnut)); box-shadow: inset 0 -3px 0 rgb(var(--p-black) / .35), inset 0 1px 0 rgb(var(--p-stock-rgb) / .08);
+}
+.press-page button.drawer-front { cursor: pointer; }
+.press-page .drawer-front .unit-number { font: 600 16px var(--p-latin); color: rgb(var(--p-stock-rgb) / .78); letter-spacing: 0; text-transform: none; }
+.press-page .drawer-front h3 { margin: 0; font: 700 20px var(--p-latin); color: var(--p-stock); }
+.press-page .drawer-front .unit-preview { grid-column: 2; font: 400 18px var(--p-han); color: rgb(var(--p-stock-rgb) / .78); letter-spacing: .12em; }
+.press-page .drawer-front .unit-count { font: 600 16px var(--p-latin); color: var(--p-stock); display: inline-flex; gap: 6px; align-items: center; }
+.press-page .drawer-here { font: 600 16px var(--p-latin); color: var(--p-on-hue); background: var(--p-hue); padding: 4px 10px; border-radius: 4px; white-space: nowrap; }
+.press-page .cab-drawer.is-open .drawer-front { border-radius: 6px 6px 0 0; }
+.press-page .cabinet.is-single .drawer-front { display: none; }
+.press-page .drawer-body { padding: calc(24 * var(--u)) calc(28 * var(--u)) calc(28 * var(--u)); border-radius: 0 0 3px 3px; }
+.press-page .cabinet.is-single .drawer-body { border-radius: 3px; }
+.press-page .drawer-subtitle { margin: 0 0 16px; font: 400 20px / 1.5 var(--p-latin); color: var(--p-ink-2); }
+.press-page .drawer-body .type-case-wrap { margin: 4px 0 22px; }
+.press-page .drawer-body .type-case { transform: none; max-width: calc(760 * var(--u)); margin-left: 0; }
+.press-page .drawer-body .type-legend { margin-left: 0; }
+.press-page .slips { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.press-page .slip-row { display: grid; gap: 10px; }
+.press-page .slip-row::before, .press-page .slip-row::after { display: none; }
+.press-page .slip {
+  position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 76px;
+  padding: 10px 16px 10px 10px; border-radius: 4px; text-align: left; transform: none; translate: none;
+  background: var(--p-type-face); color: var(--p-ink); border: 1px solid rgb(var(--p-ink-rgb) / .16);
+  box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset, 0 4px 0 var(--p-slug-side);
+  transition: transform 160ms var(--p-e), box-shadow 160ms var(--p-e);
+}
+.press-page .slip:active { transform: scale(.97); }
+.press-page .slip .stone-face { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 4px; font: 400 26px var(--p-han); color: var(--p-ink);
+  background: var(--p-paper); box-shadow: 0 -2px 0 var(--p-slug-shoulder) inset; }
+.press-page .slip .stone-face svg { width: 42px; height: 42px; }
+.press-page .slip .stone-face .stroke-glyph path { fill: currentColor; }
+.press-page .slip .stone-label { display: grid; gap: 2px; opacity: 1; transform: none; }
+.press-page .slip .stone-label strong { font: 700 20px var(--p-latin); color: var(--p-ink); }
+.press-page .slip .stone-label span { font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+.press-page .slip .stone-check { position: static; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--p-good); color: var(--p-on-hue); }
+.press-page .slip-row.is-next .slip { background: var(--p-hue); border-color: var(--p-hue-edge); box-shadow: 0 -3px 0 var(--p-hue-edge) inset, 0 4px 0 var(--p-hue-side); }
+.press-page .slip-row.is-next .slip .stone-label :is(strong, span) { color: var(--p-on-hue); }
+.press-page .slip-row.is-done .slip { background: var(--p-paper); }
+@media (hover: hover) and (pointer: fine) {
+  .press-page .slip:hover { box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset, 0 4px 0 var(--p-slug-side), 0 10px 16px -12px rgb(var(--p-black) / .6); }
+  .press-page .drawer-front:hover { box-shadow: inset 0 -3px 0 rgb(var(--p-black) / .35), inset 0 0 0 1px rgb(var(--p-stock-rgb) / .22); }
+}
+
+/* Hear first (Listen): blank metal faces, then the print. Amber actions are told apart from amber pinyin by shape. */
+.press-page .hear-first { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; padding: 12px 14px; border-radius: 4px;
+  background: var(--p-paper); border: 1.5px dashed rgb(var(--p-ink-rgb) / .3); }
+.press-page .hear-faces { display: flex; gap: 6px; }
+.press-page .hear-face { display: grid; place-items: center; width: 52px; height: 52px; font: 400 28px var(--p-han); color: var(--p-ink); }
+.press-page .hear-first:not(.is-shown) .hear-face { background: linear-gradient(160deg, var(--p-paper-2), var(--p-paper-3)); }
+.press-page .hear-print { font: 400 18px var(--p-latin); color: var(--p-ink-2); }
+.press-page .hear-first.is-shown .hear-print { font-size: 20px; color: var(--p-ink); }
+.press-page .hear-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: end; }
+
+/* Listen: the focus unit's head, and every unit as drawer labels. */
+.press-page .listen-focus { margin: 0 0 calc(28 * var(--u)); }
+.press-page .listen-focus > .section-head { margin: 0 0 12px; color: var(--p-stock); text-shadow: 0 1px 2px var(--p-shade); }
+.press-page .listen-focus > .section-head h2 { font: 700 26px var(--p-latin); color: var(--p-stock); margin: 0; }
+.press-page .listen-focus > .section-head :is(p, .muted) { font: 400 18px var(--p-latin); color: var(--p-stock); }
+.press-page .listen-focus > .section-head .text-button { color: var(--p-stock); text-decoration: underline; }
+.press-page .listen-units { padding: calc(28 * var(--u)) calc(32 * var(--u)); margin-bottom: calc(28 * var(--u)); }
+.press-page :is(.listen-units, .journey) .section-head h2, .press-page .journey h2 { font: 700 26px var(--p-latin); color: var(--p-ink); margin: 0 0 6px; }
+.press-page :is(.listen-units, .journey) :is(.muted, .section-head p) { font: 400 18px var(--p-latin); color: var(--p-ink-2); }
+.press-page .listen-units .level-strip { margin: 14px 0 18px; }
+.press-page .unit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.press-page .unit-card {
+  display: grid; gap: 6px; width: 100%; min-height: 96px; padding: 12px 16px; border-radius: 4px; text-align: left;
+  background: var(--p-type-face); color: var(--p-ink); border: 1px solid rgb(var(--p-ink-rgb) / .16); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset;
+}
+.press-page .unit-card.is-focus { background: var(--p-hue-soft); border-color: var(--p-hue); }
+.press-page .unit-card-number { font: 600 16px var(--p-latin); color: var(--p-ink-2); text-transform: none; letter-spacing: 0; }
+.press-page .unit-card-count { font: 600 16px var(--p-latin); color: var(--p-ink-2); }
+.press-page .unit-card strong { font: 700 20px var(--p-latin); color: var(--p-ink); }
+.press-page .unit-card-zh { font: 400 18px var(--p-han); color: var(--p-ink-2); }
+.press-page .unit-card-meter { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--p-hue) calc(var(--p, 0) * 100%), rgb(var(--p-ink-rgb) / .12) 0); }
+.press-page .content-note { color: var(--p-stock); font-size: 16px; text-shadow: 0 1px 2px var(--p-shade); }
+
+/* The journey: ten steps as an overview, on paper. */
+.press-page .journey { padding: calc(28 * var(--u)) calc(32 * var(--u)); margin: calc(28 * var(--u)) 0; }
+.press-page .journey-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; list-style: none; padding: 0; margin: 16px 0 0; }
+.press-page .journey-steps li { display: grid; gap: 4px; padding: 12px 14px; border-radius: 4px; background: var(--p-type-face); border: 1px solid rgb(var(--p-ink-rgb) / .14); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; }
+.press-page .journey-dot { font: 600 16px var(--p-latin); color: var(--p-ink-2); background: none; }
+.press-page .journey-zh { font: 400 22px var(--p-han); color: var(--p-ink); }
+.press-page .journey-steps strong { font: 700 18px var(--p-latin); color: var(--p-ink); }
+.press-page .journey-can { font: 400 16px / 1.4 var(--p-latin); color: var(--p-ink-2); }
+
+/* Read: readings as galley proofs, all characters as the full case. */
+.press-page .reading-list { padding: calc(24 * var(--u)) calc(28 * var(--u)); display: grid; gap: 12px; }
+.press-page .reading-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 220px); align-items: center; gap: 16px; width: 100%; padding: 14px 18px; border-radius: 4px; text-align: left;
+  background: var(--p-type-face); color: var(--p-ink); border: 1px solid rgb(var(--p-ink-rgb) / .16); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset;
+}
+.press-page .reading-title { font: 400 26px var(--p-han); color: var(--p-ink); }
+.press-page .reading-body strong { display: block; font: 700 20px var(--p-latin); color: var(--p-ink); }
+.press-page .reading-body span { font: 400 18px / 1.45 var(--p-latin); color: var(--p-ink-2); }
+.press-page .reading-cover { display: grid; gap: 6px; font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+.press-page .cover-bar { height: 6px; border-radius: 3px; background: rgb(var(--p-ink-rgb) / .12); overflow: hidden; }
+.press-page .cover-bar i { display: block; height: 100%; background: var(--p-hue); transform-origin: 0 50%; }
+.press-page .reading-list > .small { font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+.press-page .char-wall-layout { padding: calc(24 * var(--u)) calc(28 * var(--u)); }
+.press-page .char-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
+.press-page .wall-cell {
+  aspect-ratio: 1; min-height: 52px; border-radius: 4px; font: 400 26px var(--p-han); color: rgb(var(--p-ink-rgb) / .45);
+  background: linear-gradient(160deg, var(--p-paper-2), var(--p-paper-3)); border: 0; box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset;
+}
+.press-page .wall-cell.s-met { color: var(--p-ink); background: var(--p-type-face); }
+.press-page .wall-cell.s-recognised { color: var(--p-ink); background: var(--p-hue-soft); }
+.press-page .wall-cell.s-secure { color: var(--p-on-hue); background: var(--p-hue); box-shadow: 0 -3px 0 var(--p-hue-edge) inset; }
+.press-page .wall-cell.is-open { outline: 3px solid var(--p-focus); outline-offset: 2px; }
+.press-page .wall-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+
+/* Speak: index, script, Sayo's gutter (desktop). The phone keeps K5's order. */
+.press-page .conversation-grid { gap: calc(24 * var(--u)); }
+.press-page .scenario-panel { padding: calc(24 * var(--u)) calc(24 * var(--u)); }
+.press-page .scenario-panel > svg { display: none; }
+.press-page .scenario-panel h2 { font: 700 24px var(--p-latin); color: var(--p-ink); margin: 0 0 12px; }
+.press-page .scenario-panel > p { font: 400 18px / 1.5 var(--p-latin); color: var(--p-ink-2); }
+.press-page .scenario-panel > p.small { font-size: 16px; }
+.press-page .scenario-options { display: grid; gap: 8px; margin: 16px 0; }
+.press-page .scenario-options button {
+  position: relative; display: grid; gap: 2px; width: 100%; min-height: 64px; padding: 10px 40px 10px 14px; text-align: left; border-radius: 4px;
+  background: var(--p-type-face); color: var(--p-ink); border: 1px solid rgb(var(--p-ink-rgb) / .16); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset;
+}
+.press-page .scenario-options button::before { display: none; }
+.press-page .scenario-options button strong { font: 700 19px var(--p-latin); color: var(--p-ink); }
+.press-page .scenario-options button span { font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+.press-page .scenario-options button[aria-pressed="true"] { background: var(--p-hue); border-color: var(--p-hue-edge); box-shadow: 0 -3px 0 var(--p-hue-edge) inset; }
+.press-page .scenario-options button[aria-pressed="true"] :is(strong, span) { color: var(--p-on-hue); }
+.press-page .scenario-done { position: absolute; right: 14px; top: 50%; translate: 0 -50%; color: var(--p-good); }
+.press-page .scenario-options button[aria-pressed="true"] .scenario-done { color: var(--p-on-hue); }
+.press-page .mission-note { padding: 12px 14px; border-radius: 4px; background: var(--p-field); border: 1px solid rgb(var(--p-ink-rgb) / .14); }
+.press-page .mission-note span { font: 600 16px var(--p-latin); color: var(--p-hue); text-transform: none; letter-spacing: 0; }
+.press-page .mission-note p { margin: 4px 0 0; font: 400 20px / 1.45 var(--p-latin); color: var(--p-ink); }
+.press-page .conversation-space { padding: calc(32 * var(--u)) calc(36 * var(--u)); min-height: 0; }
+/* The playbill. */
+.press-page .conversation-welcome { display: grid; justify-items: center; gap: 12px; text-align: center; padding: calc(24 * var(--u)) 0; }
+.press-page .person-monogram { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 10px; border: 3px solid var(--p-seal); color: var(--p-seal); font: 900 52px var(--p-han); background: rgb(var(--p-white) / .35); rotate: -2deg; }
+.press-page .conversation-welcome h2 { font: 700 calc(40 * var(--u)) var(--p-latin); color: var(--p-ink); margin: 0; }
+.press-page .conversation-welcome p { font: 400 20px / 1.5 var(--p-latin); color: var(--p-ink-2); margin: 0; }
+/* The script while you rehearse. */
+.press-page .conversation-top { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid rgb(var(--p-ink-rgb) / .16); }
+.press-page .conversation-top .avatar { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 6px; border: 2px solid var(--p-seal); color: var(--p-seal); font: 900 28px var(--p-han); background: none; }
+.press-page .conversation-top strong { font: 700 20px var(--p-han); color: var(--p-ink); display: block; }
+.press-page .conversation-top span { font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+.press-page .turn-count { margin-left: auto; font: 600 17px var(--p-latin); color: var(--p-ink-2); }
+.press-page .chat-history { display: grid; gap: 10px; padding: 16px 0; }
+.press-page .bubble { max-width: 80%; padding: 10px 16px; border-radius: 4px; font: 400 22px / 1.5 var(--p-han); color: var(--p-ink); background: var(--p-type-face); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; border: 0; }
+.press-page .bubble.you { justify-self: end; background: var(--p-hue-soft); box-shadow: 0 -3px 0 var(--p-hue-shoulder) inset; }
+.press-page .current-turn { display: grid; justify-items: start; gap: 8px; padding: 14px 0; border-top: 1px solid rgb(var(--p-ink-rgb) / .12); }
+.press-page .current-turn .chinese { font: 400 26px var(--p-han); color: var(--p-ink); margin: 0; }
+.press-page .current-turn .pinyin { font: 500 18px var(--p-py); margin: 0; }
+.press-page .current-turn p { font: 400 20px var(--p-latin); color: var(--p-ink-2); margin: 0; }
+.press-page .reply-area { display: grid; gap: 10px; }
+.press-page .reply-area label { font: 600 20px var(--p-latin); color: var(--p-ink); }
+.press-page .reply-area form { display: flex; gap: 10px; }
+.press-page .reply-area input { flex: 1; min-width: 0; min-height: 56px; padding: 0 16px; border-radius: 4px; font: 400 22px var(--p-han); color: var(--p-ink); background: var(--p-field); border: 1.5px solid rgb(var(--p-ink-rgb) / .3); }
+.press-page .suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.press-page .suggestions button { min-height: 44px; padding: 0 14px; border-radius: 4px; font: 400 20px var(--p-han); color: var(--p-ink); background: var(--p-type-face); border: 1px solid rgb(var(--p-ink-rgb) / .16); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; }
+.press-page :is(.feedback-text, .reply-area .small, .reply-area summary) { font: 400 18px var(--p-latin); color: var(--p-ink-2); }
+.press-page .feedback-text { color: var(--p-ink); }
+@media (min-width: 1100px) {
+  /* Desktop: the index's own Sayo moves into the right gutter (display: contents keeps the phone DOM and order, K5). */
+  .press-page .conversation-grid { display: grid; grid-template-columns: minmax(0, 27fr) minmax(0, 55fr) minmax(0, 18fr); grid-template-rows: repeat(8, auto) 1fr; align-items: start; }
+  .press-page .scenario-panel { display: contents; }
+  .press-page .scenario-panel > * { grid-column: 1; }
+  .press-page .scenario-panel > :is(h2, .level-strip, .scenario-options, p, .mission-note) { background: var(--p-paper); margin: 0; padding: 12px 20px; }
+  .press-page .scenario-panel > h2 { padding-top: 22px; border-radius: 3px 3px 0 0; }
+  .press-page .scenario-panel > p.small { padding-bottom: 22px; border-radius: 0 0 3px 3px; }
+  .press-page .scenario-panel > .mo-says { grid-column: 3; grid-row: 1 / 10; align-self: start; position: sticky; top: 90px; }
+  .press-page .scenario-panel > .mo-says .mascot { --mascot-size: max(160px, calc(240 * var(--u))) !important; }
+  .press-page .scenario-panel > .mo-says .mo-bubble { order: -1; }
+  .press-page .conversation-space { grid-column: 2; grid-row: 1 / 10; }
+}
+
+/* Phone (K5 for Speak: structure unchanged, new materials only). */
+@media (max-width: 899px) {
+  .main-content:has(.press-page) { padding-inline: 12px; }
+  html[data-route="read"] body, html[data-route="learn"] body, html[data-route="speak"] body { background-attachment: scroll; background-position: 30% 85%; }
+  .press-page .page-bench { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 8px; }
+  .press-page .page-proof { padding: 20px 18px; }
+  .press-page .page-proof h1 { font-size: 28px; }
+  .press-page .page-proof :is(.lede, p) { font-size: 18px; }
+  .press-page .page-sayo { display: none; }
+  .press-page .tabs { padding-left: 4px; overflow-x: auto; }
+  .press-page .tabs button { padding: 0 14px; font-size: 17px; white-space: nowrap; }
+  .press-page .cabinet { padding: 8px; }
+  .press-page .drawer-front { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 14px; }
+  .press-page .drawer-front .unit-number { grid-column: 1 / -1; }
+  .press-page .drawer-front .unit-preview { grid-column: 1 / -1; font-size: 16px; }
+  .press-page .drawer-here { grid-column: 1 / -1; justify-self: start; }
+  .press-page .drawer-body { padding: 16px 14px; }
+  .press-page .drawer-subtitle { font-size: 18px; }
+  .press-page .slip .stone-label strong { font-size: 18px; }
+  .press-page .hear-first { grid-template-columns: minmax(0, 1fr); }
+  .press-page .hear-actions { justify-content: start; }
+  .press-page .reading-row { grid-template-columns: auto minmax(0, 1fr); }
+  .press-page .reading-cover { grid-column: 1 / -1; }
+  .press-page .reading-body span { font-size: 17px; }
+  .press-page .conversation-space { padding: 18px 16px; }
+  .press-page .scenario-panel { padding: 18px 16px; }
+  .press-page .mission-note p, .press-page .current-turn p, .press-page .conversation-welcome p { font-size: 18px; }
+  /* K5: the phone stacks the reply field above Reply, as v2 did; the field keeps its height. */
+  .press-page .reply-area input { flex: none; height: 56px; }
+  .press-page .reply-area form .button { flex: none; width: 100%; }
+}
+/* v2 trail resets: the cabinet and journey take the page width; slips replace the round stones. */
+.press-page .path-map, .press-page .journey { max-width: none; width: 100%; }
+.press-page .journey { margin: calc(28 * var(--u)) 0; display: block; }
+.press-page .path-unit + .path-unit { margin-top: 0; }
+.press-page .path-stones.slips { padding: 0; }
+.press-page .stone-row.slip-row { width: auto; transform: none; grid-template-columns: minmax(0, 1fr); justify-self: stretch; }
+.press-page .stone.slip { grid-column: auto; height: auto; border-radius: 4px; font-size: inherit; place-items: stretch; }
+.press-page .is-next .stone.slip { background: var(--p-hue); }
+.press-page .stone-label { position: static; }
+.press-page .slip-row.is-next:has(.hear-first) { grid-column: 1 / -1; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: stretch; }
+@media (max-width: 899px) { .press-page .slip-row.is-next:has(.hear-first) { grid-template-columns: minmax(0, 1fr); } }
+.press-page .drawer-front .unit-count { position: static; }
+/* Sayo's card column: her line above her, tail down (v2 scoped this to .sayo-card). */
+.press-page :is(.page-sayo, .scenario-panel) > .mo-says, .press-page .page-sayo .mo-says { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.press-page .scenario-panel > .mo-says .mo-bubble { order: -1; }
+@media (min-width: 1100px) { .press-page .conversation-grid { row-gap: 0; } .press-page .scenario-panel > :is(h2, .level-strip, .scenario-options, p, .mission-note) { margin: 0; } }
+/* Read, desktop: the drawer's type case on the left, its stops as slips beside it. */
+@media (min-width: 1100px) {
+  .press-page .drawer-body:has(.type-case-wrap) { display: grid; grid-template-columns: minmax(0, calc(760 * var(--u))) minmax(0, 1fr); column-gap: calc(32 * var(--u)); align-items: start; }
+  .press-page .drawer-body:has(.type-case-wrap) > .drawer-subtitle { grid-column: 1 / -1; }
+  .press-page .drawer-body:has(.type-case-wrap) > .type-case-wrap { margin: 0; }
+  .press-page .drawer-body:has(.type-case-wrap) > .slips { grid-template-columns: minmax(0, 1fr); align-self: center; }
+}
+/* Listen: a two-character face stays on one line; labels read from the left. */
+.press-page .slip .stone-face { width: auto; min-width: 56px; padding: 0 8px; white-space: nowrap; }
+.press-page .slip .stone-label { text-align: left; justify-self: start; }
+.press-page .slip { grid-template-columns: auto minmax(0, 1fr) auto; }
+.press-page .slip .stone-label, .press-page .slip .stone-label > * { text-align: left; justify-self: start; }
+@media (max-width: 899px) {
+  /* The three paper tabs share the width; a long label wraps inside its tab rather than running off screen. */
+  .press-page .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; padding-left: 0; }
+  .press-page .tabs button { padding: 6px 8px; white-space: normal; line-height: 1.15; font-size: 16px; }
+}
+@media (min-width: 1100px) {
+  /* One Sayo per screen: the gutter Sayo listens, so the play button's small companion stays hidden on desktop. */
+  .press-page .conversation-space .audio-control > .mascot { display: none; }
+}
+.press-page .slip > .stone-label { grid-column: 2 !important; justify-self: stretch !important; text-align: left !important; }
+.press-page .slips { align-items: stretch; } .press-page .slip-row { align-self: stretch; margin: 0; } .press-page .slip-row > .slip { height: 100%; }
+
+/* ---------- Group 2, critique fixes (24/40, 24 Dec) ---------- */
+/* P1: the page head is a true proof strip, so the primary action sits on the first screen at 1366×650. */
+.press-page .page-bench { padding-top: calc(8 * var(--u)); margin-bottom: calc(18 * var(--u)); align-items: center; }
+.press-page .page-proof { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 32px; padding: calc(24 * var(--u)) calc(36 * var(--u)); }
+.press-page .page-proof > h1 { grid-column: 1; font-size: calc(38 * var(--u)); }
+.press-page .page-proof > .lede, .press-page .page-proof > p { grid-column: 1; margin-top: 8px; }
+.press-page .page-proof > .read-tally { grid-column: 2; grid-row: 1 / 3; margin: 0; align-self: center; }
+.press-page .page-sayo .mascot { --mascot-size: max(150px, calc(210 * var(--u))) !important; }
+.press-page .drawer-body:has(.type-case-wrap) > .slips { align-self: start; }
+@media (max-width: 899px) {
+  .press-page .page-proof { grid-template-columns: minmax(0, 1fr); padding: 16px 18px; }
+  .press-page .page-proof > .read-tally { grid-column: 1; grid-row: auto; margin-top: 10px; }
+  .press-page .page-proof > .lede, .press-page .page-proof > p:not(.read-tally) { display: none; }
+  .press-page .page-proof > h1 { font-size: 26px; }
+  /* Phone: the drawer's stops come before its case, so Meet is in reach. */
+  .press-page .drawer-body { display: flex; flex-direction: column; }
+  .press-page .drawer-body > .slips { order: 1; margin-bottom: 14px; }
+  .press-page .drawer-body > .drawer-subtitle { order: 0; }
+  .press-page .drawer-body > .type-case-wrap { order: 2; }
+  .press-page .tabs .tab-full { display: none; }
+}
+@media (min-width: 900px) { .press-page .tabs .tab-short { display: none; } }
+
+/* Speak: the playbill carries the scene (desktop); the phone keeps them in the index (K5). */
+.press-page .playbill-title { font: 600 18px var(--p-latin); color: var(--p-hue); }
+.press-page .playbill-context { max-width: 52ch; font: 400 20px / 1.5 var(--p-latin); color: var(--p-ink-2); }
+.press-page .playbill-goal { display: grid; gap: 4px; justify-items: center; padding: 12px 18px; border-top: 1px solid rgb(var(--p-ink-rgb) / .16); border-bottom: 1px solid rgb(var(--p-ink-rgb) / .16); }
+.press-page .playbill-goal span { font: 600 16px var(--p-latin); color: var(--p-hue); }
+.press-page .playbill-goal p { margin: 0; font: 400 20px / 1.45 var(--p-latin); color: var(--p-ink); }
+@media (min-width: 1100px) {
+  .press-page .scenario-panel > p:not(.small), .press-page .scenario-panel > .mission-note { display: none; }
+}
+@media (max-width: 1099px) { .press-page :is(.playbill-context, .playbill-goal) { display: none; } }
+/* The printed pair: two typeset script lines with who said them, not chat bubbles. */
+.press-page .chat-history { gap: 0; }
+.press-page .bubble, .press-page .bubble.you {
+  max-width: none; justify-self: stretch; display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: baseline; gap: 14px;
+  padding: 10px 0; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid rgb(var(--p-ink-rgb) / .12);
+}
+.press-page .bubble .who { font: 600 16px var(--p-latin); color: var(--p-ink-2); }
+.press-page .bubble .who [lang] { font-family: var(--p-han); }
+.press-page .bubble.you .who { color: var(--p-hue); }
+.press-page .bubble > [lang] { font: 400 24px / 1.45 var(--p-han); color: var(--p-ink); }
+.press-page .audio-caption { font-size: 16px; }
+
+/* Lists: galley rows, not a grid of cards. Listen's lessons run two to a row. */
+.press-page .cabinet.is-single .slips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 899px) { .press-page .cabinet.is-single .slips { grid-template-columns: minmax(0, 1fr); } }
+.press-page .reading-row { grid-template-columns: 130px minmax(0, 1fr) minmax(0, 220px); }
+@media (max-width: 899px) { .press-page .reading-row { grid-template-columns: minmax(0, 1fr); } }
+.press-page .journey-steps { gap: 0 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.press-page .journey-steps li { background: none; border: 0; box-shadow: none; border-radius: 0; border-bottom: 1px solid rgb(var(--p-ink-rgb) / .14); padding: 12px 0; }
+
+/* Read: honest legends, read at a glance. */
+.type-legend i.legend-next { background: var(--p-hue); border-radius: 3px; rotate: 0deg; }
+.type-legend { background: rgb(var(--p-night-rgb) / .86); }
+.press-page .char-wall-layout { display: flex; flex-direction: column; }
+.press-page .char-wall-layout > .wall-legend { order: -1; position: sticky; top: 70px; z-index: 2; margin: 0 0 14px; padding: 8px 12px; border-radius: 4px; background: var(--p-paper); box-shadow: 0 6px 12px -10px var(--p-shade); }
+.press-page .wall-cell { color: rgb(var(--p-ink-rgb) / .66); }
+/* Listen: "Where you are" on a walnut plate, not bare on the photo. */
+.press-page .listen-focus > .section-head { display: inline-grid; padding: 10px 18px; border-radius: 6px; background: linear-gradient(180deg, var(--p-well), var(--p-walnut)); text-shadow: none; }
+/* Targets: the sheet's close and stroke buttons are 44px. */
+.sheet .icon-button { min-width: 44px; min-height: 44px; }
+.press-page .stage-action, .sheet .stage-action { min-height: 44px; }
+@media (min-width: 1100px) {
+  /* Read and Listen: Sayo stands in a sticky right gutter beside the whole page, so the head sits at the top and the first stop is on the first screen. */
+  .press-page:is(.read-home, .listen-page) { display: grid; grid-template-columns: minmax(0, 1fr) calc(280 * var(--u)); column-gap: calc(32 * var(--u)); align-items: start; }
+  .press-page:is(.read-home, .listen-page) > * { grid-column: 1; }
+  .press-page:is(.read-home, .listen-page) > .page-bench { display: contents; }
+  .press-page:is(.read-home, .listen-page) > .page-bench > .page-proof { grid-column: 1; margin: calc(8 * var(--u)) 0 calc(18 * var(--u)); }
+  .press-page:is(.read-home, .listen-page) > .page-bench > .page-sayo { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 84px; align-self: start; }
+}
+@media (min-width: 900px) {
+  /* The tally sits beside the title; the lede runs the full width under both. */
+  .press-page .page-proof > .read-tally { grid-row: 1; align-self: end; }
+  .press-page .page-proof > .lede { grid-column: 1 / -1; max-width: 80ch; }
+}
+@media (min-width: 1100px) { .press-page .drawer-body:has(.type-case-wrap) { grid-template-columns: minmax(0, calc(620 * var(--u))) minmax(280px, 1fr); } }
+
+/* =========================================================================================
+   Group 2 redo (design review Gate 0): give the bench back, make Listen a galley, make Speak a script,
+   touchable drawers, and a designed swap between sister pages.
+   ========================================================================================= */
+/* The page head is a walnut plate on the bench, not a cream strip: the print shop shows above and beside it. */
+.press-page.press-page .page-head.page-proof {
+  width: fit-content; max-width: min(100%, calc(980 * var(--u))); padding: calc(18 * var(--u)) calc(28 * var(--u));
+  background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut)); color: var(--p-stock); border-radius: 8px;
+  box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .4), 0 24px 34px -22px var(--p-shade);
+}
+.press-page.press-page .page-head.page-proof > h1 { color: var(--p-stock); font-size: clamp(28px, calc(34 * var(--u)), 44px); }
+.press-page .page-head.page-proof > :is(.lede, p:not(.read-tally)) { color: rgb(var(--p-stock-rgb) / .86); font-size: 18px; max-width: 70ch; }
+.press-page .page-head.page-proof .read-tally { color: rgb(var(--p-stock-rgb) / .86); }
+.press-page .page-head.page-proof .read-tally strong { color: var(--p-stock); }
+.press-page:is(.read-home, .listen-page) > .page-bench > .page-proof { margin-top: calc(70 * var(--u)); }
+.conversation-page.press-page > .page-head.page-proof { margin: calc(70 * var(--u)) 0 calc(18 * var(--u)); }
+@media (max-width: 899px) { .press-page .page-head.page-proof { width: auto; margin-top: 12px !important; } }
+
+/* Read: closed drawers carry a brass label and their type, not spaced-out text. */
+.press-page .drawer-front .unit-number {
+  padding: 4px 10px; border-radius: 3px; color: var(--p-brass-ink); font-weight: 700;
+  background: linear-gradient(180deg, var(--p-brass), var(--p-brass-2)); box-shadow: inset 0 1px 0 rgb(var(--p-white) / .3), inset 0 -2px 0 rgb(var(--p-black) / .25);
+}
+.press-page .drawer-front .unit-preview { letter-spacing: 0; font-size: 20px; color: rgb(var(--p-stock-rgb) / .85); }
+.type-case .type-pick { cursor: pointer; border: 0; font: inherit; padding: 0; transition: transform 160ms var(--p-e); }
+.type-case .type-pick:active { transform: translateY(2px) scale(.97); }
+@media (hover: hover) and (pointer: fine) { .type-case .type-pick:hover { transform: translateY(-3px); } }
+.press-page .wall-cell.s-met { position: relative; }
+.press-page .wall-cell.s-met::after { content: ""; position: absolute; right: 5px; bottom: 7px; width: 7px; height: 7px; border-radius: 2px; background: var(--p-seal); }
+
+/* Listen: the galley. One walnut tray of metal lines, the next one raised in amber; Hear first is a proof pulled from it. */
+.press-page .cabinet.is-single { background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut)); padding: calc(20 * var(--u)); box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .4), 0 30px 40px -24px var(--p-shade); }
+.press-page .cabinet.is-single .drawer-body { background: none; box-shadow: none; padding: 0; }
+.press-page .cabinet.is-single .drawer-subtitle { color: rgb(var(--p-stock-rgb) / .86); margin-bottom: 12px; }
+.press-page .cabinet.is-single .slips { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.press-page .cabinet.is-single .slip-row.is-next:has(.hear-first) { grid-template-columns: minmax(0, 1fr); }
+.press-page .cabinet.is-single .slip { min-height: 68px; grid-template-columns: calc(4 * 44px + 3 * 4px) minmax(0, 1fr) auto; padding: 10px 18px 10px 12px;
+  background: linear-gradient(180deg, var(--p-slug-face), var(--p-slug-face-2)); }
+.press-page .cabinet.is-single .slip .stone-face { background: none; box-shadow: none; padding: 0; min-width: 0; width: auto; justify-content: start; height: auto; }
+.press-page .face-blocks { display: flex; gap: 4px; }
+.press-page .face-block { display: grid; place-items: center; width: 44px; height: 46px; border-radius: 3px; font: 400 26px var(--p-han); color: var(--p-ink);
+  background: var(--p-type-face); box-shadow: 0 -3px 0 var(--p-type-shoulder) inset, 0 3px 0 var(--p-type-side); }
+.press-page .slip-row.is-next .face-block { background: var(--p-hue-face-2); box-shadow: 0 -3px 0 var(--p-hue-shoulder) inset, 0 3px 0 var(--p-hue-side); }
+.press-page .slip-row.is-next .slip { background: var(--p-hue); }
+.press-page .hear-first { border: 0; background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2)); border-radius: 3px; margin: 2px 0 0 calc(4 * 44px + 3 * 4px + 12px);
+  box-shadow: 0 14px 18px -14px var(--p-shade); }
+.press-page .hear-first:not(.is-shown) .hear-face { background: transparent; box-shadow: inset 0 0 0 2px rgb(var(--p-ink-rgb) / .14); }
+.press-page .hear-first.is-shown .hear-face { background: none; box-shadow: none; color: var(--p-ink); }
+@media (max-width: 899px) {
+  .press-page .cabinet.is-single .slip { grid-template-columns: minmax(0, 1fr) auto; }
+  .press-page .cabinet.is-single .slip .stone-face { grid-column: 1 / -1; }
+  .press-page .face-block { width: 38px; height: 40px; font-size: 22px; }
+  .press-page .hear-first { margin-left: 0; }
+}
+
+/* Speak: the playbill uses the sheet; the script is two-sided set lines; the play key is metal. */
+@media (min-width: 1100px) {
+  .press-page .conversation-welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); justify-items: start; text-align: left; column-gap: calc(40 * var(--u)); max-width: none; align-items: start; }
+  .press-page .conversation-welcome > * { grid-column: 1; }
+  .press-page .conversation-welcome > .playbill-context { grid-column: 2; grid-row: 1 / 4; align-self: end; margin: 0; }
+  .press-page .conversation-welcome > .playbill-goal { grid-column: 2; grid-row: 4 / 7; justify-items: start; align-self: start; width: 100%; }
+  .press-page .chat-history { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; row-gap: 10px; }
+  .press-page .bubble.lin { grid-column: 1; }
+  .press-page .bubble.you { grid-column: 2; }
+}
+.press-page .conversation-welcome h2 { white-space: nowrap; line-height: 1.1; }
+.press-page .bubble, .press-page .bubble.you {
+  grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px 16px; border-radius: 4px; border: 0;
+  background: linear-gradient(180deg, var(--p-slug-face), var(--p-slug-face-2)); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset, 0 4px 0 var(--p-slug-side);
+}
+.press-page .bubble.you { background: linear-gradient(180deg, var(--p-hue-soft), var(--p-hue-face-2)); box-shadow: 0 -3px 0 var(--p-hue-shoulder) inset, 0 4px 0 var(--p-hue-side); }
+.press-page :is(.playbill-goal span, .mission-note span) { color: var(--p-ink-2); }
+.press-page .current-turn .audio-disc { width: 76px; height: 76px; border-radius: 8px; border: 0; color: var(--p-on-hue);
+  background: var(--p-hue); box-shadow: 0 -4px 0 var(--p-hue-edge) inset, 0 4px 0 var(--p-hue-side), 0 12px 16px -10px var(--p-shade); }
+.press-page .level-strip button { padding: 0 12px; }
+@media (min-width: 1100px) { .press-page .scenario-panel > h2 { font-size: 22px; } }
+
+/* A designed swap between sister pages (View Transitions): the chrome stays, the bench's work slides like a proof. */
+.masthead { view-transition-name: kiyo-masthead; }
+.tabbar { view-transition-name: kiyo-tabbar; }
+::view-transition-old(root) { animation: 140ms var(--p-e) both kiyo-proof-out; }
+::view-transition-new(root) { animation: 200ms var(--p-e) both kiyo-proof-in; }
+@keyframes kiyo-proof-out { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes kiyo-proof-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
+/* The plate stacks: title, tally, lede, so the title stays on one line. */
+.press-page.press-page .page-head.page-proof { display: block; }
+.press-page.press-page .page-head.page-proof > .read-tally { margin-top: 10px; }
+@media (max-width: 899px) { .press-page .cabinet.is-single .slip > .stone-label { grid-column: 1 !important; } }
+
+/* ---------- Group 2 round 3 (Claude's files; Listen's galley is press-galley.css) ---------- */
+/* Read: the character sheet is a proof card on the bench, not the v2 night drawer. It doesn't slide, so the picked
+   block's lift (playFlight) lands on a still target and is seen. */
+.press-page .sheet-scrim { background: rgb(var(--p-night-rgb) / .55); }
+.press-page .sheet {
+  --t1: var(--p-tone-1); --t2: var(--p-tone-2); --t3: var(--p-tone-3); --t4: var(--p-tone-4); --t5: var(--p-tone-5);
+  --ink: var(--p-ink); --ink-2: var(--p-ink-2); --ink-3: var(--p-ink-2); --ink-4: var(--p-ink-4);
+  --paper: var(--p-paper); --paper-deep: var(--p-type-face); --sheet: var(--p-type-face); --sheet-2: var(--p-paper-2);
+  --rule: rgb(var(--p-ink-rgb) / .16); --rule-strong: rgb(var(--p-ink-rgb) / .34);
+  --accent: var(--p-hue); --accent-hover: var(--p-hue-edge); --accent-wash: var(--p-hue-soft); --on-accent: var(--p-on-hue);
+  --hue: var(--p-hue); --sound: var(--p-sound); --writer-outline: var(--p-writer-line);
+  top: 84px; right: calc(32 * var(--u)); bottom: 24px; width: min(560px, calc(100% - 24px)); border-radius: 3px; color: var(--p-ink);
+  background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2));
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 40px 60px -30px var(--p-shade), 0 10px 18px -10px rgb(var(--p-black) / .5);
+  animation: none; font-family: var(--p-latin);
+}
+.press-page .sheet .hanzi-stage { padding: 14px; border-radius: 8px; background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut)); box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .4); }
+.press-page .sheet .hanzi-stage .stage-action { color: var(--p-stock); }
+.press-page .sheet :is(.anatomy-whole, .anatomy-note, .anatomy-meta, .anatomy-words dd) { font-size: 20px; line-height: 1.5; color: var(--p-ink); }
+.press-page .sheet .anatomy-meaning { font-size: 26px; color: var(--p-ink); }
+.press-page .sheet .text-button { color: var(--p-hue); }
+@media (max-width: 899px) {
+  .press-page .sheet { top: auto; right: 0; left: 0; bottom: 0; width: 100%; max-height: 88dvh; border-radius: 12px 12px 0 0; }
+  .press-page .sheet :is(.anatomy-whole, .anatomy-note, .anatomy-meta, .anatomy-words dd) { font-size: 18px; }
+}
+/* DESIGN.md: the tab bar is solid ground, no glass (v2 forced --glass with !important). */
+.tabbar { background: var(--p-ground) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* No fourth family: Latin display text is Besley on every v3 page. */
+.press-page { --font-display: var(--p-latin); }
+/* Fewer type steps on group 2 pages. */
+.press-page .read-tally strong { font-size: 24px; }
+.press-page .scenario-options button strong { font-size: 20px; }
+.press-page .text-button { font-size: 16px; }
+@media (max-width: 899px) {
+  /* Phone: the bench painting shows at the top of the page instead of a stretched blur. */
+  html[data-route="read"] body, html[data-route="learn"] body, html[data-route="speak"] body {
+    background: url("/art/bench.jpg") 40% 0 / auto 420px no-repeat, var(--p-ground);
+  }
+  /* 390×664: the first stop sits above the tab bar. */
+  .press-page.press-page .page-head.page-proof { padding: 12px 16px; }
+  .press-page.press-page .page-head.page-proof > h1 { font-size: 24px; }
+  .press-page .read-tally { gap: 4px 16px; margin-top: 6px !important; font-size: 16px; }
+  .press-page .read-tally strong { font-size: 20px; }
+  .press-page .drawer-front { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; min-height: 0; padding: 8px 12px; }
+  .press-page .drawer-front .unit-number { grid-column: 1; }
+  .press-page .drawer-front h3 { grid-column: 2; font-size: 18px; }
+  .press-page .drawer-here { grid-column: 1 / -1; padding: 2px 8px; }
+  .press-page .drawer-body { padding: 12px; }
+  .press-page .drawer-subtitle { margin-bottom: 10px; }
+}
+@media (min-width: 1100px) {
+  /* Below Sayo's column the lower panels use the full width. */
+  .press-page.read-home > .page-bench > .page-sayo { grid-row: 1 / 5; }
+  .press-page.listen-page > .page-bench > .page-sayo { grid-row: 1 / 3; }
+  .press-page.read-home > .journey, .press-page.listen-page > :is(.listen-units, .journey, .content-note) { grid-column: 1 / -1; }
+}
+/* Fewer type steps: 17 and 22 fold into the scale. */
+.press-page .read-tally { font-size: 16px; }
+@media (min-width: 1100px) { .press-page .scenario-panel > h2 { font-size: 24px; } }
+.type-case .type-pick { min-width: 44px; min-height: 44px; }
+.press-page .sheet .hanzi-stage { width: auto !important; max-width: 100%; }
+
+/* ---------- Notes on the group 2 recordings (24 Dec) ---------- */
+/* "· Space" only where there is a keyboard. */
+@media (hover: none), (pointer: coarse) { .key-hint { display: none; } }
+/* Listen: "Where you are" is the galley tray's own header row, not a separate plate, so the first lesson moves up. */
+.press-page .listen-focus { padding: calc(18 * var(--u)) calc(20 * var(--u)); border-radius: 10px;
+  background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut)); box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .4), 0 30px 40px -24px var(--p-shade); }
+.press-page .listen-focus > .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 6px; padding: 0; background: none; border-radius: 0; }
+.press-page .listen-focus > .section-head h2 { font-size: 22px; }
+.press-page .listen-focus > .section-head :is(p, .muted) { margin: 0; }
+.press-page .listen-focus .cabinet.is-single { background: none; box-shadow: none; padding: 0; }
+@media (max-width: 899px) { .press-page .listen-focus { padding: 12px; } .press-page .listen-focus > .section-head h2 { font-size: 20px; } }
+
+/* =========================================================================================
+   Group 3: the study desk's rooms (spec FR-015..019; port/g3/shape.md).
+   Each room is one paper proof set on the bench, its walnut name plate at the head.
+   ========================================================================================= */
+html:is([data-route="library"], [data-route="practice"], [data-route="media"], [data-route="hsk"], [data-route="progress"], [data-route="dictionary"], [data-route="settings"], [data-route="review"], [data-route="mascot"]) body {
+  background: url("/art/bench.jpg") center / cover no-repeat fixed, var(--p-ground);
+}
+html:is([data-route="library"], [data-route="practice"], [data-route="media"], [data-route="hsk"], [data-route="progress"], [data-route="dictionary"], [data-route="settings"], [data-route="review"], [data-route="mascot"]) body::before { display: none; }
+.press-room {
+  --t1: var(--p-tone-1); --t2: var(--p-tone-2); --t3: var(--p-tone-3); --t4: var(--p-tone-4); --t5: var(--p-tone-5);
+  --ink: var(--p-ink); --ink-2: var(--p-ink-2); --ink-3: var(--p-ink-2); --ink-4: var(--p-ink-4);
+  --paper: var(--p-paper); --paper-deep: var(--p-paper-2); --sheet: var(--p-field); --sheet-2: var(--p-paper-2);
+  --rule: rgb(var(--p-ink-rgb) / .16); --rule-strong: rgb(var(--p-ink-rgb) / .34);
+  --accent: var(--p-hue); --accent-hover: var(--p-hue-edge); --accent-wash: var(--p-hue-soft); --on-accent: var(--p-on-hue);
+  --hue: var(--p-hue); --hue-wash: var(--p-hue-soft); --hue-glow: transparent;
+  --good: var(--p-good); --good-wash: var(--p-good-soft); --bad: var(--p-miss-ink); --bad-wash: var(--p-miss-face);
+  --sound: var(--p-sound); --glass: var(--p-paper); --writer-outline: var(--p-writer-line);
+  color: var(--p-ink); font-size: 18px;
+  margin-top: calc(70 * var(--u)); margin-bottom: calc(40 * var(--u)); padding: calc(30 * var(--u)) calc(44 * var(--u)) calc(48 * var(--u));
+  background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2)); border-radius: 3px;
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 2px 0 rgb(var(--p-black) / .08), 0 30px 40px -22px rgb(var(--p-black) / .75), 0 8px 14px -8px rgb(var(--p-black) / .5);
+}
+/* The name plate: walnut, set into the head of the proof. */
+.press-room :is(.page-head, .hsk-intro > div:first-child) {
+  width: fit-content; max-width: min(100%, calc(980 * var(--u))); margin: 0 0 calc(26 * var(--u)); padding: calc(16 * var(--u)) calc(26 * var(--u));
+  background: linear-gradient(180deg, var(--p-walnut-2), var(--p-walnut)); color: var(--p-stock); border-radius: 6px;
+  box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .4), 0 14px 22px -16px var(--p-shade);
+}
+.press-room :is(.page-head, .hsk-intro > div:first-child) h1 { color: var(--p-stock); font-family: var(--font-display); font-size: clamp(28px, calc(34 * var(--u)), 44px); margin: 0; }
+.press-room :is(.page-head, .hsk-intro > div:first-child) h1::after { display: none; }
+.press-room :is(.page-head, .hsk-intro > div:first-child) :is(p, .lede, .hsk-deck) { color: rgb(var(--p-stock-rgb) / .88); font-size: 18px; max-width: 70ch; margin: 6px 0 0; }
+.press-room h2, .press-room h3 { color: var(--p-ink); font-family: var(--font-display); letter-spacing: 0; }
+.press-room .eyebrow { letter-spacing: 0; text-transform: none; font-size: 16px; color: var(--p-ink-2); }
+@media (max-width: 899px) {
+  .press-room { margin: 12px 0 24px; padding: 14px 16px 28px; }
+  .press-room :is(.page-head, .hsk-intro > div:first-child) { width: auto; padding: 14px 16px; }
+  html:is([data-route="library"], [data-route="practice"], [data-route="media"], [data-route="hsk"], [data-route="progress"], [data-route="dictionary"], [data-route="settings"], [data-route="review"], [data-route="mascot"]) body { background: url("/art/bench.jpg") 40% 0 / auto 420px no-repeat, var(--p-ground); }
+}
+/* Readability floor in the rooms: secondary text 16px, no smaller labels (the readability floor). */
+.press-room :is(.path-stop small, .route-num, .route-here, .rung-step, .hsk-section-heading span, .char-meter dt, th) { font-size: 16px; }
+.press-room .rung small, .press-room small { font-size: max(16px, 1em); }
+.press-room :is(.page-head, .hsk-intro > div:first-child) h1 { font-weight: 700; }
+.press-room :is(label, .label) { font-size: max(16px, 1em); }
+.press-room .pass-track > div > span { font-size: 16px; }
+/* Room tabs sit on paper: a ruled index line, the open tab marked in the room's hue. */
+.press-room .tabs.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px; padding-left: 0; margin: 0 0 18px; border-bottom: 1px solid rgb(var(--p-ink-rgb) / .16); }
+.press-room .tabs button { background: none; color: var(--p-ink-2); box-shadow: none; border-radius: 0; min-height: 48px; padding: 0 16px; font: 600 18px var(--p-latin); white-space: nowrap; border-bottom: 3px solid transparent; }
+.press-room .tabs button[aria-selected="true"] { background: none; color: var(--p-ink); border-bottom-color: var(--p-hue); }
+@media (max-width: 899px) { .press-room .tabs button { padding: 0 12px; font-size: 17px; } }
+/* Review: the due count as a seal numeral beside Sayo, the action in reach. */
+.press-room .review-summary { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 12px 28px; }
+.press-room .review-summary .review-number { font: 700 clamp(64px, calc(88 * var(--u)), 112px) / 1 var(--font-display); color: var(--p-hue); }
+.press-room .review-summary h2 { font-size: 24px; margin: 0 0 6px; }
+.press-room .review-summary p { font-size: 18px; color: var(--p-ink-2); max-width: 52ch; }
+@media (max-width: 899px) {
+  .press-room .review-summary { grid-template-columns: auto 1fr; }
+  .press-room .review-summary > div { grid-column: 1 / -1; }
+}
+/* Course library: the level index beside the register on wide screens (printer's catalogue). */
+@media (min-width: 1100px) {
+  .press-room .course-library { display: grid; grid-template-columns: calc(280 * var(--u)) minmax(0, 1fr); column-gap: calc(36 * var(--u)); row-gap: 0; align-items: start; }
+  .press-room .course-library > * { grid-column: 2; }
+  .press-room .course-library > .page-head { grid-column: 1 / -1; }
+  .press-room .course-library > .path-board { grid-column: 1; grid-row: 2 / span 40; position: sticky; top: calc(var(--mast, 64px) + 16px);
+    display: grid; grid-template-columns: 1fr; gap: 8px; overflow: visible; }
+  .press-room .course-library > .path-board .path-stop { min-height: 64px; }
+}
+.press-room .path-stop { background: var(--p-paper); border: 1px solid rgb(var(--p-ink-rgb) / .16); border-radius: 4px; color: var(--p-ink); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; }
+.press-room .path-stop.is-current { background: var(--p-hue); color: var(--p-on-hue); border-color: var(--p-hue-edge); box-shadow: 0 -3px 0 var(--p-hue-edge) inset; }
+.press-room .path-stop.is-current small { color: var(--p-on-hue); }
+.press-room .path-stop .path-label { font: 700 18px var(--p-latin); }
+.press-room .path-stop.is-current :is(.path-label, small) { color: var(--p-on-hue); }
+.press-room .path-stop.is-current .path-bar { background: rgb(var(--p-white) / .3); }
+.press-room .path-stop.is-current .path-bar > span { background: var(--p-on-hue); }
+/* Sayo's bubble keeps a readable measure in the rooms. */
+.press-room .mo-bubble { min-width: min(260px, 70vw); }
+/* Review: the count, the words and the action first; Sayo after them. */
+.press-room .review-summary { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "num text sayo"; }
+.press-room .review-summary > .review-number { grid-area: num; }
+.press-room .review-summary > div:not(.mo-says) { grid-area: text; }
+.press-room .review-summary > .mo-says { grid-area: sayo; }
+@media (max-width: 899px) {
+  .press-room .review-summary { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "num text" "sayo sayo"; }
+  .press-room .review-summary > .review-number { align-self: start; }
+}
+/* HSK: Sayo and her line get the room they need beside the plate. */
+@media (min-width: 900px) { .press-room .hsk-intro { grid-template-columns: minmax(0, 1fr) auto; } }
+.press-room .hsk-intro .mo-bubble { min-width: 240px; }
+/* Sayo's page: her specimen book, one proof on the bench. */
+.press-room.room-mascot { max-width: calc(1400 * var(--u)); margin-inline: auto; }
+.press-room.room-mascot .mascot-gallery-nav { color: var(--p-ink-2); font-size: 16px; }
+.press-room.room-mascot .mascot-feature-copy h1 { color: var(--p-ink); font-family: var(--font-display); font-weight: 700; }
+.press-room.room-mascot .mascot-feature-copy h1::after { display: none; }
+@media (max-width: 899px) { .press-room.room-mascot { margin: 12px; } }
+/* Readings as galley proofs: the title in metal type, the English and coverage on the proof beside it (FR-019). */
+.press-page .reading-row { --sort: 44px; }
+.press-page .reading-title :is(.galley-face, .galley-run) { display: flex; flex-wrap: wrap; gap: 4px; }
+.press-page .reading-title .galley-sort { display: inline-flex; }
+.press-page .reading-title .galley-sort .type-block { width: var(--sort); height: var(--sort); }
+.press-page .reading-title .galley-sort .stroke-glyph { display: block; width: 86%; height: 86%; }
+.press-page .reading-title .galley-sort .stroke-glyph path { fill: currentColor; }
+.press-page .reading-title .galley-sort .stroke-glyph.is-text { width: auto; height: auto; font: 600 calc(.7 * var(--sort)) / 1 var(--p-han); }
+.press-page .reading-row { background: none; border: 0; border-bottom: 1px solid rgb(var(--p-ink-rgb) / .16); border-radius: 0; box-shadow: none; padding: 16px 4px; }
+.press-page .reading-row:hover { background: rgb(var(--p-ink-rgb) / .04); }
+@media (max-width: 899px) { .press-page .reading-row { --sort: 38px; } }
+@media (min-width: 900px) {
+  .press-page .reading-row { grid-template-columns: max-content minmax(0, 1fr) minmax(0, 270px); column-gap: 28px; }
+  .press-page .reading-title :is(.galley-face, .galley-run) { flex-wrap: nowrap; }
+}
+/* Every reading title is three or fewer characters: one shared column keeps the English aligned. */
+@media (min-width: 900px) { .press-page .reading-row { grid-template-columns: calc(3 * var(--sort) + 16px) minmax(0, 1fr) minmax(0, 270px); } }
+/* Critique A (group 3): the room's main action inside the first screen at 1366×650. */
+.press-room { margin-top: calc(28 * var(--u)); padding-top: calc(22 * var(--u)); }
+.press-room :is(.page-head, .hsk-intro > div:first-child) { padding: calc(12 * var(--u)) calc(22 * var(--u)); margin-bottom: calc(18 * var(--u)); }
+.press-room :is(.page-head, .hsk-intro > div:first-child) h1 { font-size: clamp(26px, calc(30 * var(--u)), 40px); }
+.press-room :is(.page-head, .hsk-intro > div:first-child) :is(p, .lede, .hsk-deck) { font-size: 17px; margin-top: 4px; }
+.press-room.room-mascot { margin-top: calc(28 * var(--u)); }
+/* Table heads in sentence case (FR-018). */
+.press-room th { text-transform: none; letter-spacing: 0; font: 700 16px var(--p-latin); color: var(--p-ink-2); }
+/* HSK: the first step is on every size, not only the phone. */
+.press-room .hsk-quick-start { display: inline-flex; justify-self: start; }
+@media (max-width: 899px) { .press-room .hsk-intro .mo-says { justify-self: start; margin-inline: 0; max-width: 100%; } .press-room .hsk-intro { overflow: hidden; } }
+/* Reset is not a safe link: it reads as a careful action. */
+.press-room .text-button.is-danger { color: var(--p-miss-ink); }
+/* Native file pickers in the press style. */
+.press-room input[type="file"]::file-selector-button { min-height: 44px; padding: 0 16px; margin-right: 12px; border-radius: 4px; border: 1px solid rgb(var(--p-ink-rgb) / .3); background: var(--p-paper); color: var(--p-ink); font: 600 16px var(--p-latin); }
+.press-room select { max-width: 100%; text-overflow: ellipsis; }
+.press-room .hsk-target select { min-width: 16ch; width: auto; }
+.press-room .capability-table thead th, .press-room .watch-history th { text-transform: none; letter-spacing: 0; font: 700 16px var(--p-latin); }
+/* HSK on the phone: the first step right under the plate, Sayo after it. */
+@media (max-width: 899px) { .press-room .hsk-intro .hsk-quick-start { order: 1; } .press-room .hsk-intro .mo-says { order: 2; } }
+/* Settings on narrow phones: the account row wraps, so Sign out stays on screen. */
+.press-room .account-card { flex-wrap: wrap; min-width: 0; }
+.press-room .account-card .account-body { min-width: 0; flex: 1 1 160px; overflow-wrap: anywhere; }
+@media (max-width: 899px) {
+  .press-room .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .press-room .settings-layout > * { min-width: 0; }
+}
+.press-room { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.press-room .settings-layout section { grid-template-columns: minmax(0, 1fr); }
+/* Critique B (group 3). */
+.press-room .path-stop .path-label { font-size: 16px; overflow-wrap: anywhere; min-width: 0; }
+.press-room .seal-book-counts dt { font-size: 16px; }
+.press-room .hsk-target { grid-template-columns: minmax(160px, max-content) minmax(0, 300px) minmax(0, 1fr); }
+.press-room .hsk-target select { min-width: 0; width: 100%; }
+@media (max-width: 899px) { .press-room .hsk-target { grid-template-columns: minmax(0, 1fr); } }
+.press-room .offline-facts div { grid-template-columns: minmax(0, 9em) minmax(0, 1fr); }
+.press-room .offline-facts dd { min-width: 0; overflow-wrap: anywhere; }
+.press-room .segmented button { min-height: 44px; }
+.press-room select { min-height: 44px; }
+.press-room p.small.muted { max-width: 70ch; }
+.press-room .review-summary { min-width: 0; max-width: 100%; }
+.press-room .review-summary .mo-bubble { max-width: 100%; box-sizing: border-box; }
+
+/* =========================================================================================
+   Group 3 redo after design review 1 (Gate 0 fail): the room contract.
+   The plate stands on the bench as in group 2; the work sits on .room-paper below it.
+   ========================================================================================= */
+.press-room { background: none; box-shadow: none; padding: 0; margin-top: calc(56 * var(--u)); max-width: calc(1600 * var(--u)); }
+.press-room :is(.page-head, .hsk-intro > div:first-child) { margin: 0 0 calc(20 * var(--u)); padding: calc(18 * var(--u)) calc(28 * var(--u)); box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .4), 0 24px 34px -22px var(--p-shade); }
+.press-room :is(.page-head, .hsk-intro > div:first-child) h1 { font-size: clamp(30px, calc(38 * var(--u)), 48px); }
+.press-room .room-paper {
+  padding: calc(30 * var(--u)) calc(40 * var(--u)) calc(44 * var(--u)); border-radius: 3px;
+  background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2));
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 2px 0 rgb(var(--p-black) / .08), 0 30px 40px -22px rgb(var(--p-black) / .75), 0 8px 14px -8px rgb(var(--p-black) / .5);
+}
+.press-room .room-paper h2 { font-size: clamp(22px, calc(26 * var(--u)), 30px); }
+@media (max-width: 899px) {
+  .press-room { margin: 12px 0 24px; padding: 0; }
+  .press-room .room-paper { padding: 16px 14px 24px; }
+}
+/* Dictionary: a type specimen index. Each line is the word in metal type; the entry is set beside the list. */
+.press-room .dictionary-page .search { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; margin-bottom: 18px;
+  background: var(--p-field); border: 1px solid rgb(var(--p-ink-rgb) / .22); border-radius: 4px; box-shadow: 0 2px 0 rgb(var(--p-black) / .06) inset; }
+.press-room .dictionary-page .search input { font: 400 20px var(--p-latin); color: var(--p-ink); background: none; border: 0; flex: 1; min-width: 0; }
+.press-room .dictionary-layout { display: grid; gap: calc(28 * var(--u)); }
+@media (min-width: 1100px) {
+  .press-room .dictionary-layout { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); align-items: start; }
+  .press-room .dictionary-layout .word-detail { position: sticky; top: calc(var(--mast, 64px) + 16px); max-height: calc(100dvh - var(--mast, 64px) - 32px); overflow: auto; }
+}
+@media (max-width: 1099px) { .press-room .word-detail.is-empty { display: none; } }
+.press-room .word-list { display: grid; gap: 0; padding: 0; margin: 0; list-style: none; }
+.press-room .word-list > li > button {
+  --sort: 46px; display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 18px; width: 100%; min-height: 64px;
+  padding: 10px 8px; text-align: left; background: none; color: var(--p-ink); border: 0; border-bottom: 1px solid rgb(var(--p-ink-rgb) / .14); border-radius: 0;
+}
+.press-room .word-list > li > button:hover { background: rgb(var(--p-ink-rgb) / .04); }
+.press-room .word-list > li > button.selected { background: var(--p-hue-soft); box-shadow: inset 4px 0 0 var(--p-hue); }
+.press-room .word-list .wl-zh :is(.galley-face, .galley-run) { display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(5 * var(--sort) + 16px); }
+.press-room .word-list .wl-zh .galley-sort { display: inline-flex; align-items: end; }
+.press-room .word-list .wl-zh .type-block { width: var(--sort); height: var(--sort); }
+.press-room .word-list .wl-zh .stroke-glyph { display: block; width: 86%; height: 86%; }
+.press-room .word-list .wl-zh .stroke-glyph path { fill: currentColor; }
+.press-room .word-list .wl-zh .stroke-glyph.is-text { width: auto; height: auto; font: 600 calc(.7 * var(--sort)) / 1 var(--p-han); }
+.press-room .word-list .galley-stop { font: 400 calc(.6 * var(--sort)) / 1 var(--p-han); color: var(--p-ink-2); }
+.press-room .word-list .wl-text { display: grid; gap: 2px; min-width: 0; }
+.press-room .word-list .wl-text .pinyin { font: 600 18px var(--p-py); }
+.press-room .word-list .wl-en { font: 400 18px var(--p-latin); color: var(--p-ink-2); overflow-wrap: anywhere; }
+.press-room .word-detail { padding: calc(22 * var(--u)) calc(26 * var(--u)); background: var(--p-stock); border-radius: 4px; box-shadow: 0 1px 0 var(--p-highlight) inset, 0 18px 28px -20px var(--p-shade); }
+.press-room .word-detail.is-empty { display: grid; place-items: center; min-height: 360px; text-align: center; color: var(--p-ink-2); font-size: 18px;
+  background: repeating-linear-gradient(0deg, transparent 0 31px, rgb(var(--p-ink-rgb) / .06) 31px 32px), var(--p-stock); }
+@media (max-width: 899px) { .press-room .word-list > li > button { --sort: 40px; gap: 12px; } }
+/* Progress: an impression ledger. The four status counts are set as type slugs; the skills are ruled ledger lines. */
+.press-room .char-meter { display: grid; gap: 16px; margin: 6px 0 26px; }
+.press-room .char-meter .meter { display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: rgb(var(--p-ink-rgb) / .1); box-shadow: inset 0 1px 2px rgb(var(--p-black) / .15); }
+.press-room .char-meter .meter .s-secure { background: var(--p-good); }
+.press-room .char-meter .meter .s-recognised { background: var(--p-hue); }
+.press-room .char-meter .meter .s-met { background: var(--p-brass-2); }
+.press-room .char-meter dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.press-room .char-meter dl > div { display: grid; gap: 4px; padding: 14px 16px; background: var(--p-type-face); border: 1px solid rgb(var(--p-ink-rgb) / .16); border-radius: 4px; box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; }
+.press-room .char-meter dt { order: 2; font: 600 16px var(--p-latin); color: var(--p-ink-2); }
+.press-room .char-meter dd { order: 1; margin: 0; font: 700 clamp(30px, calc(36 * var(--u)), 44px) / 1 var(--font-display); color: var(--p-ink); }
+@media (max-width: 899px) { .press-room .char-meter dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.press-room .capability-table { width: 100%; border-collapse: collapse; background: repeating-linear-gradient(0deg, transparent 0 47px, rgb(var(--p-ink-rgb) / .05) 47px 48px); }
+.press-room .capability-table :is(th, td) { padding: 14px 10px; border-bottom: 1px solid rgb(var(--p-ink-rgb) / .14); font-size: 18px; vertical-align: top; }
+.press-room .capability-table tbody th { font: 700 20px var(--p-latin); color: var(--p-ink); }
+/* Paper rooms use light native controls: an unchecked box reads empty, and menus open light. */
+.press-room { color-scheme: light; }
+.press-room .check-field input { width: 24px; height: 24px; accent-color: var(--p-hue); }
+.press-room .settings-layout section > h2 { padding-bottom: 8px; border-bottom: 2px solid rgb(var(--p-ink-rgb) / .2); width: 100%; }
+.press-room .segmented { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; }
+.press-room .segmented button { padding: 0 16px; border-radius: 4px; background: var(--p-type-face); color: var(--p-ink); border: 1px solid rgb(var(--p-ink-rgb) / .2); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; font: 600 17px var(--p-latin); }
+.press-room .segmented button[aria-pressed="true"], .press-room .segmented button.active { background: var(--p-hue); color: var(--p-on-hue); border-color: var(--p-hue-edge); box-shadow: 0 -3px 0 var(--p-hue-edge) inset; }
+/* HSK: the plate and Sayo stand on the bench; the first step sits on the plate's edge. */
+.press-room .hsk-intro { padding: 0; margin-bottom: calc(20 * var(--u)); align-items: end; }
+.press-room .hsk-intro > div:first-child { margin: 0; }
+.press-room .hsk-intro .hsk-quick-start { margin-top: 14px; }
+@media (max-width: 899px) { .press-room .hsk-intro .mo-says { justify-self: stretch; } .press-room .hsk-intro .mo-says .mo-bubble { min-width: 0; } }
+/* Sayo's page is one proof: her specimen book keeps its own paper. */
+.press-room.room-mascot { padding: calc(30 * var(--u)) calc(40 * var(--u)) calc(44 * var(--u)); border-radius: 3px;
+  background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2));
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 30px 40px -22px rgb(var(--p-black) / .75); }
+@media (max-width: 899px) { .press-room.room-mascot { padding: 16px 14px 24px; margin: 12px; } }
+@media (max-width: 1099px) { .press-room .dictionary-layout .word-detail.is-empty { display: none; } }
+/* Tab rows that scroll on the phone fade at the edge, so the last tab reads as "more this way". */
+@media (max-width: 899px) { .press-room .tabs.tabs, .press-page .practice-tabs { mask-image: linear-gradient(90deg, rgb(var(--p-black)) calc(100% - 36px), transparent); padding-right: 28px; } }
+.press-page .reading-row { position: relative; }
+.press-page .reading-row .reading-start { position: absolute; top: 10px; right: 8px; padding: 4px 10px; border-radius: 3px; font: 700 16px var(--p-latin); color: var(--p-on-hue); background: var(--p-hue); }
+.press-page .reading-row.is-start { background: var(--p-hue-soft); }
+.press-page .reading-list .word-list-more { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-top: 12px; }
+@media (max-width: 899px) { .press-page .reading-row .reading-start { position: static; justify-self: start; } }
+/* Design review 2 (group 3), Claude's part. */
+.press-page .reading-row .reading-start { position: static; display: inline-block; width: fit-content; margin-bottom: 6px; }
+.press-page .reading-body { display: grid; justify-items: start; }
+/* Dictionary: the empty entry is an empty type tray, not ruled notebook paper. */
+.press-room .word-detail.is-empty { background: var(--p-well); color: rgb(var(--p-stock-rgb) / .86);
+  box-shadow: inset 0 0 0 2px rgb(var(--p-black) / .35), inset 0 10px 18px -8px rgb(var(--p-black) / .55); }
+.press-room .word-detail.is-empty p { max-width: 28ch; font-size: 18px; }
+/* Every tab row in a room fades at the edge on the phone when it scrolls. */
+@media (max-width: 899px) {
+  .press-room [role="tablist"] { overflow-x: auto; flex-wrap: nowrap; mask-image: linear-gradient(90deg, rgb(var(--p-black)) calc(100% - 36px), transparent); padding-right: 28px; }
+  .press-room [role="tablist"] > * { flex: none; }
+}
+/* HSK on the phone: a smaller Sayo beside her line, the paper close under the plate. */
+@media (max-width: 899px) {
+  .press-room .hsk-intro { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .press-room .hsk-intro .mo-says { display: flex; align-items: end; gap: 8px; }
+  .press-room .hsk-intro .mo-says img, .press-room .hsk-intro .mo-says .mo-art { max-width: 96px; height: auto; }
+}
+/* Design review 3 (group 3). */
+/* Status words are not links: they set in ink, never the action blue. */
+.press-room .skill-ledger .skill-evidence, .press-room .skill-ledger .skill-evidence strong { color: var(--p-ink); }
+.press-page .reading-row .reading-start { background: var(--p-brass); color: var(--p-brass-ink); }
+/* The ledger: skill and its note, then ten wells inked by unaided answers, then the evidence. */
+.press-room .skill-ledger .capability-row { grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1fr); align-items: center; }
+.press-room .skill-ledger dt { display: grid; gap: 2px; }
+.press-room .skill-ledger dt .skill-note { font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+.press-room .skill-run { display: flex; gap: 4px; }
+.press-room .skill-run i { width: 22px; height: 22px; border-radius: 3px; background: var(--p-well); box-shadow: inset 0 2px 3px rgb(var(--p-black) / .5); }
+.press-room .skill-run i.is-inked { background: var(--p-type-face); box-shadow: 0 -2px 0 var(--p-slug-shoulder) inset, 0 1px 0 rgb(var(--p-black) / .2); }
+@media (max-width: 899px) {
+  .press-room .skill-ledger .capability-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .press-room .skill-run i { width: 18px; height: 18px; }
+}
+.press-room .progress-page .assessment-invite { padding: 6px 0 22px; border-bottom: 1px solid rgb(var(--p-ink-rgb) / .16); margin-bottom: 8px; }
+.press-room .daily-time .slug-unit { font-weight: 400; }
+/* One phone plate for every room. */
+@media (max-width: 899px) {
+  .press-room.press-room :is(.page-head, .hsk-intro > div:first-child) { padding: 14px 16px; margin-inline: 0; }
+  .press-room.press-room :is(.page-head, .hsk-intro > div:first-child) h1 { font-size: 30px; line-height: 1.12; }
+}
+@media (max-width: 899px) { .press-room .hsk-intro > div:first-child > p:not(.hsk-deck) { display: none; } }
+@media (max-width: 899px) { .press-room .daily-time .path-slugs { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; } .press-room .daily-time .path-slugs > button { flex: 1 1 56px; min-width: 56px; } }
+.press-room .progress-page .assessment-invite { border-bottom: 0; }
+.press-room .daily-time .path-slugs > button { white-space: nowrap; }
+@media (max-width: 899px) { .press-room .daily-time .path-slugs > button { flex: 1 1 72px; padding: 0 8px; } }
+
+/* Closing critique A (group 3): the reader opened from Readings is a paper proof on the bench, like a lesson. */
+.reader-layout .reader {
+  --t1: var(--p-tone-1); --t2: var(--p-tone-2); --t3: var(--p-tone-3); --t4: var(--p-tone-4); --t5: var(--p-tone-5);
+  --ink: var(--p-ink); --ink-2: var(--p-ink-2); --ink-3: var(--p-ink-2); --ink-4: var(--p-ink-4);
+  --paper: var(--p-paper); --paper-deep: var(--p-paper-2); --sheet: var(--p-field); --sheet-2: var(--p-paper-2);
+  --rule: rgb(var(--p-ink-rgb) / .16); --rule-strong: rgb(var(--p-ink-rgb) / .34);
+  --accent: var(--p-hue); --accent-hover: var(--p-hue-edge); --accent-wash: var(--p-hue-soft); --on-accent: var(--p-on-hue);
+  --good: var(--p-good); --bad: var(--p-miss-ink); --glass: var(--p-paper);
+  color: var(--p-ink); color-scheme: light; font-family: var(--p-latin);
+  width: min(100%, calc(1100 * var(--u))); margin: calc(24 * var(--u)) auto calc(40 * var(--u)); padding: calc(30 * var(--u)) calc(40 * var(--u)) calc(44 * var(--u));
+  background: radial-gradient(120% 80% at 30% 20%, var(--p-paper), var(--p-paper-2)); border-radius: 3px;
+  box-shadow: 0 1px 0 var(--p-highlight) inset, 0 30px 40px -22px rgb(var(--p-black) / .75), 0 8px 14px -8px rgb(var(--p-black) / .5);
+}
+.reader-layout .reader :is(.line-py, .line-en, .reader-hint, .reader-purpose, .speaker) { color: var(--p-ink-2); }
+.reader-layout .reader .line-zh { color: var(--p-ink); }
+.reader-layout .reader .reader-tools { padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid rgb(var(--p-ink-rgb) / .16); }
+.reader-layout .reader .reader-tools :is(button, label) { font-size: 17px; }
+.reader-layout .reader :is(h2, h3, dt) { color: var(--p-ink); font-family: var(--font-display); text-transform: none; letter-spacing: 0; }
+@media (max-width: 899px) { .reader-layout .reader { margin: 12px; width: auto; padding: 16px 14px 24px; } }
+/* The picked caption mode is marked by its slip, not an underline (underline reads as a link). */
+.press-room .caption-bench .watch-rungs button.is-on:not(:hover) strong { text-decoration: none; }
+/* HSK's notebook restore uses the same press file button. */
+.press-room .hsk-import input[type="file"]::file-selector-button { min-height: 44px; padding: 0 16px; margin-right: 12px; border-radius: 4px; border: 1px solid rgb(var(--p-ink-rgb) / .3); background: var(--p-paper); color: var(--p-ink); font: 600 16px var(--p-latin); }
+/* One quiet slug style for every secondary button on paper; the filled hue stays the one primary. */
+.press-room .room-paper :is(.button.secondary, .file-button, .button-outline) {
+  min-height: 44px; padding: 0 18px; border-radius: 4px; background: var(--p-type-face); color: var(--p-ink);
+  border: 1px solid rgb(var(--p-ink-rgb) / .22); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; font: 600 17px var(--p-latin);
+}
+.press-room .quiet-note { display: block; margin-top: 4px; font: 600 16px var(--p-latin); font-style: normal; color: var(--p-brass-ink); }
+.reader-layout .reader .line-reveal { font: 600 16px var(--p-latin); color: var(--p-hue); min-height: 44px; }
+.reader-layout .reader .reader-tools > :is(button, label):not(.audio-control) { min-height: 44px; padding: 0 16px; border-radius: 4px; background: var(--p-type-face); color: var(--p-ink);
+  border: 1px solid rgb(var(--p-ink-rgb) / .22); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; font: 600 17px var(--p-latin); }
+.reader-layout .reader .reader-tools > [aria-pressed="true"] { background: var(--p-hue); color: var(--p-on-hue); border-color: var(--p-hue-edge); box-shadow: 0 -3px 0 var(--p-hue-edge) inset; }
+.reader-layout .reader .reader-purpose { background: var(--p-stock); color: var(--p-ink); border-left: 4px solid var(--p-brass-2); border-radius: 3px; }
+.press-room .hsk-home a[href^="http"] { display: inline-flex; align-items: center; min-height: 44px; }
+/* The reader on wide screens: the text on the left at a reading measure, its tools, purpose, gloss and footer in a
+   column beside it, so a big window isn't a narrow strip on the bench (screen-check, group 3). */
+@media (min-width: 1500px) {
+  .reader-layout .reader:has(> .reader-text) { max-width: none; width: min(calc(100% - 96px), calc(1180 * var(--u))); display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); column-gap: calc(48 * var(--u)); align-items: start; }
+  .reader-layout .reader:has(> .reader-text) > * { grid-column: 2; }
+  .reader-layout .reader:has(> .reader-text) > .reader-text { grid-column: 1; grid-row: 1 / span 12; }
+  .reader-layout .reader:has(> .reader-text) > .reader-tools { border-bottom: 0; margin-bottom: 10px; padding-bottom: 0; }
+  .reader-layout .reader:has(> .reader-text) > :is(.gloss, .reader-word) { position: static; inset: auto; transform: none; width: auto; margin: 0 0 12px; }
+}
+/* Final design check (group 3). */
+@media (max-width: 899px) { .press-room .daily-time .path-slugs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); } .press-room .daily-time .path-slugs > button { min-width: 0; padding: 0 4px; } .press-room .daily-time .slug-unit { display: none; } }
+.press-room.press-room :is(.backup-picker, .settings-layout .audio-control > button, .caption-bench .file-button),
+.reader-layout .reader .reader-tools .audio-control > button {
+  min-height: 44px; padding: 0 16px; border-radius: 4px; background: var(--p-type-face); color: var(--p-ink);
+  border: 1px solid rgb(var(--p-ink-rgb) / .22); box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset; font: 600 17px var(--p-latin); text-decoration: none;
+}
+.press-room .caption-bench .file-button:hover { text-decoration: none; background: var(--p-paper); }
+.press-room .settings-layout section p { font-size: 17px; }
+/* The reader's text sits in the proof, not a card inside it. */
+.reader-layout .reader .reader-text { background: none; box-shadow: none; border: 0; border-radius: 0; padding-inline: 0; }
+@media (max-width: 899px) { .reader-layout .reader .reader-tools { flex-wrap: nowrap; } .reader-layout .reader .reader-tools .audio-control { margin-left: auto; } }
+.minutes-picker > span { font-size: 16px; }
+@media (min-width: 1500px) { .reader-layout .reader:has(> .reader-text) > .reader-text { max-width: 40em; } }
+@media (min-width: 1500px) { .reader-layout .reader:has(> .reader-text) .line-zh { font-size: clamp(30px, calc(34 * var(--u)), 44px); } }
+@media (max-width: 899px) {
+  .reader-layout .reader .reader-tools .audio-control > button { white-space: nowrap; flex-shrink: 0; padding: 0 12px; }
+  .reader-layout .reader .reader-tools .audio-control { flex-shrink: 0; }
+  .press-room .daily-time, .press-room .daily-time .path-slugs { width: 100%; box-sizing: border-box; }
+  .press-room .daily-time .path-slugs > button { min-height: 44px; }
+}
+/* Review with nothing due: an all-clear seal in the good colour, set straight, not a tilted red zero. */
+.press-room .review-count.is-clear { color: var(--p-good); rotate: 0deg; }
+.press-room .review-count.is-clear > span:first-child { font: 400 clamp(40px, 4.4vw, 64px) / 1 var(--p-han); }
+@media (max-width: 899px) { .press-room .review-count.is-clear > span:first-child { font-size: 32px; } }

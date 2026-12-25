@@ -227,6 +227,7 @@ export default function Hsk({
               : "Open your source checklist"}
         </button>
       </header>
+      <div className="room-paper">
       <div className="hsk-target">
         <label>
           Target level
@@ -266,7 +267,7 @@ export default function Hsk({
             ? "Levels 7, 8 and 9 are awarded through one combined advanced exam. This route prepares for that shared exam."
             : s.edition === "3.0"
               ? "Use the new official syllabus and samples. Older Standard Course books are supplementary."
-              : "The classic six-level track. Confirm the version with your test centre before booking."}
+              : "The classic six-level track, HSK 1 to HSK 6."}
         </p>
       </div>
       <nav className="hsk-tabs" aria-label="HSK sections">
@@ -791,6 +792,7 @@ export default function Hsk({
           </label>
         </div>
       </footer>
+      </div>
     </section>
   );
 }

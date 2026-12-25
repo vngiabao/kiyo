@@ -39,7 +39,7 @@ export async function downloadBackup() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(record, null, 2)], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `tingjian-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `kiyo-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

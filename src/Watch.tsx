@@ -456,9 +456,8 @@ export function WatchPlayer({ profile }: { profile: Profile }) {
         <div className="watch-empty">
           <FilmStrip size={28} />
           <p>
-            Open an episode or a song you own, then add its Chinese subtitle or
-            lyric file. Lyrics (.lrc) turn this into karaoke: the current line
-            lights up so you can read ahead and sing.
+            Lyrics (.lrc) turn a song into karaoke: the current line lights up
+            so you can read ahead and sing.
           </p>
         </div>
       )}

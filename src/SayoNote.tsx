@@ -61,7 +61,7 @@ export function SayoNote({
       markFlipped(today);
       // Starts after the page's own rise() so the two motions don't stack.
       gsap.timeline({ delay: 0.2 })
-        .from(".note-seal", { rotateY: 90, transformPerspective: 700, scale: 0.8, opacity: 0, duration: 0.55, ease: "back.out(1.6)", clearProps: "transform,opacity" })
+        .from(".note-seal", { rotateY: 90, transformPerspective: 700, scale: 0.9, opacity: 0, duration: 0.5, ease: "back.out(1.2)", clearProps: "transform,opacity" })
         .from(".note-copy > *", { y: 10, opacity: 0, stagger: 0.06, duration: 0.35, clearProps: "transform,opacity" }, "-=0.25");
     },
     { scope: root, dependencies: [open, today] },
@@ -70,7 +70,13 @@ export function SayoNote({
   return (
     <section ref={root} className={`sayo-note ${open ? "is-open" : "is-sealed"}`} aria-labelledby="note-title">
       <div className="note-seal" aria-hidden>
-        <span lang="zh-CN">{open ? note!.hanzi : "?"}</span>
+        {open ? (
+          <span lang="zh-CN">{note!.hanzi}</span>
+        ) : (
+          <span className="type-block sealed-block">
+            <span className="press-seal" lang="zh-CN">明</span>
+          </span>
+        )}
       </div>
       <div className="note-copy">
         {open ? (

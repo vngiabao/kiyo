@@ -1,4 +1,4 @@
-# Tingjian 听见
+# Kiyo 清
 
 A personal, conversation-first Mandarin study application for adult beginners, initially English speaking. The name is a working product name chosen for this build.
 

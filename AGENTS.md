@@ -52,6 +52,7 @@ Visual QA: `npx tsx scripts/screenshots.ts` saves screenshots at 1440 / 768 / 37
 6. **Keep it accessible.** Keyboard works everywhere, visible focus, WCAG AA contrast (the e2e suite runs axe), and nothing breaks at 320 px.
 7. **Don't publish anything, push, or connect paid services without asking the owner.** Never put API keys in browser code.
 8. **The app is built around one personality: Sayo.** Ado-style vibe: introverted, cool and composed, with sudden bursts of intensity. All audio is her single voice in different moods (clear, cool, intense, soft, deadpan, playful). No male voices and no other character voices. Copy, reactions and UI tone should sound like her: brief, dry, sincere.
+10. **The name is Kiyo, never Tingjian** (the owner, 24 Dec 2026). Tingjian 听见 was the working title. Labels, file names, configs, docs and dev-server names say Kiyo. The only exceptions are the storage names that hold the learner's data (`tingjian-v1`, `tingjian-*` keys), which must never be renamed.
 9. **Match the existing code style.** Small, readable files; comments only where the "why" isn't obvious.
 
 ## 4. Current state (October 2026)

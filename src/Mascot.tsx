@@ -1,3 +1,5 @@
+import { SayoPuppet } from "./SayoPuppet";
+import { reducedMotion } from "./motion";
 import { voiceDelay } from "./sfx";
 import { onSayoCue, type Cue } from "./sayo-director";
 import {
@@ -79,15 +81,20 @@ export function Mascot({
       style={{ "--mascot-size": `${size}px` } as CSSProperties}
       aria-hidden="true"
     >
-      <img
-        key={`${pose}-${active}`}
-        src={`/mascot/web/${pose}.webp`}
-        width="480"
-        height="480"
-        alt=""
-        draggable={false}
-        decoding="async"
-      />
+      {/* Layered Sayo plays watch and peek when motion is on; every other case keeps the still pose. */}
+      {motion && follow && (pose === "watch" || pose === "peek") && !reducedMotion() ? (
+        <SayoPuppet peek={pose === "peek"} />
+      ) : (
+        <img
+          key={`${pose}-${active}`}
+          src={`/mascot/web/${pose}.webp`}
+          width="480"
+          height="480"
+          alt=""
+          draggable={false}
+          decoding="async"
+        />
+      )}
     </span>
   );
 }
@@ -163,7 +170,7 @@ export function MascotGallery({ onBack }: { onBack: () => void }) {
   const motion = previewMotion && preferences.motion;
   const scene = sceneById[selected];
   return (
-    <main className="mascot-gallery">
+    <main className="mascot-gallery press-page press-room room-mascot">
       <header className="mascot-gallery-nav">
         <button className="text-button" onClick={onBack}>
           <ArrowLeft size={18} /> Back to {brand.name}
@@ -172,9 +179,6 @@ export function MascotGallery({ onBack }: { onBack: () => void }) {
       </header>
       <section className="mascot-feature" aria-labelledby="mascot-title">
         <div className="mascot-feature-copy">
-          <p className="eyebrow">
-            <span lang="zh-CN">小夜</span> Sayo
-          </p>
           <h1 id="mascot-title">
             Few words.
             <br />

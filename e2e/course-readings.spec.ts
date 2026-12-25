@@ -64,6 +64,12 @@ for (const pack of latest) {
         .getByRole("button", { name: "Read", exact: true })
         .click();
       await page.getByRole("tab", { name: "Readings" }).click();
+      // Readings page in 24 at a time (v3 group 3); open more until this one is listed.
+      const row = page
+        .locator(".reading-row")
+        .filter({ has: page.getByText(reading.title, { exact: true }) });
+      while (!(await row.count()) && (await page.getByRole("button", { name: /Show 24 more/ }).count()))
+        await page.getByRole("button", { name: /Show 24 more/ }).click();
       await page
         .locator(".reading-row")
         .filter({ has: page.getByText(reading.title, { exact: true }) })

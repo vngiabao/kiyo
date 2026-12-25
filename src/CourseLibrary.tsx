@@ -1,13 +1,14 @@
 import { useRef, useState } from "react";
-import { gsap, quiet, reducedMotion, useGSAP } from "./motion";
+import { E, gsap, reducedMotion, startedByKey, useGSAP } from "./motion";
 import { useLiveQuery } from "dexie-react-hooks";
 import { CaretRight, Check } from "@phosphor-icons/react";
 import { db } from "./db";
-import { lessons, packUnits, readingLessons } from "./content";
+import { lessons, packUnits, phraseById, readingLessons } from "./content";
+import { GalleyFace } from "./GalleyFace";
 import { Arrow } from "./components";
 
 type Kind = "words" | "grammar" | "read" | "speak";
-type Entry = { id: string; kind: Kind; title: string; detail: string; meta: string; open: () => void };
+type Entry = { id: string; kind: Kind; type: string; title: string; detail: string; meta: string; open: () => void };
 type Unit = { id: string; level: string; title: string; titleZh?: string; detail: string; preparation: string; entries: Entry[] };
 
 const levels = ["foundation", "1", "2", "3", "4", "5", "6"];
@@ -23,6 +24,9 @@ const levelNames: Record<string, [string, string]> = {
 const shortName = (l: string) => (l === "foundation" ? "Foundation" : `HSK ${l}`);
 const action: Record<Kind, string> = { words: "Open", grammar: "Open", read: "Read", speak: "Speak" };
 
+const firstHan = (text = "") => text.match(/\p{Script=Han}/u)?.[0] ?? "";
+const lessonType = (ids: string[]) => firstHan(ids.map((id) => phraseById[id]?.hanzi).join(""));
+
 export default function CourseLibrary({ onLesson, onReading, onSpeak }: {
   onLesson: (id: string) => void;
   onReading: (id: string) => void;
@@ -37,7 +41,7 @@ export default function CourseLibrary({ onLesson, onReading, onSpeak }: {
   const foundation: Unit[] = [readingLessons, lessons].map((rows, i) => ({
     id: `foundation-${i}`, level: "foundation", title: i ? "First conversations" : "Characters & first readings",
     detail: "Start here, or return for review.", preparation: "", entries: rows.map((l): Entry => ({
-      id: l.id, kind: "words", title: l.title, detail: "", meta: `${l.minutes} min suggested pace`, open: () => onLesson(l.id),
+      id: l.id, type: lessonType(l.phrases), kind: "words", title: l.title, detail: "", meta: `${l.minutes} min suggested pace`, open: () => onLesson(l.id),
     })),
   }));
   const units: Unit[] = [...foundation, ...packUnits.map((u): Unit => ({
@@ -46,14 +50,14 @@ export default function CourseLibrary({ onLesson, onReading, onSpeak }: {
     preparation: [...new Set((u.prerequisites ?? []).map((id) => packUnits.find((p) => p.id === id || p.lessons.some((l) => l.id === id))?.title).filter(Boolean))].join(" · "),
     entries: [
       ...u.lessons.map((l): Entry => ({
-        id: l.id, kind: l.packPart === "words" ? "words" : "grammar", title: l.packPart === "words" ? "New words" : "Grammar & usage",
+        id: l.id, type: lessonType(l.phrases), kind: l.packPart === "words" ? "words" : "grammar", title: l.packPart === "words" ? "New words" : "Grammar & usage",
         detail: "", meta: `${l.phrases.length} items · ${l.minutes} min suggested pace`, open: () => onLesson(l.id),
       })),
       ...u.texts.map((t): Entry => ({
-        id: `read:${t.id}`, kind: "read", title: t.id.endsWith("-d") ? `Dialogue: ${t.title}` : `Read: ${t.title}`,
+        id: `read:${t.id}`, kind: "read", type: firstHan(t.titleZh || t.lines[0]?.zh || ""), title: t.id.endsWith("-d") ? `Dialogue: ${t.title}` : `Read: ${t.title}`,
         detail: t.titleZh, meta: "", open: () => onReading(t.id),
       })),
-      ...(u.scenario ? [{ id: `conversation:${u.scenario.id}`, kind: "speak" as Kind, title: `Role-play: ${u.scenario.title}`,
+      ...(u.scenario ? [{ id: `conversation:${u.scenario.id}`, kind: "speak" as Kind, type: firstHan(u.scenario.turns[0]?.text || u.titleZh), title: `Role-play: ${u.scenario.title}`,
         detail: u.scenario.place, meta: "", open: () => onSpeak(u.scenario!.id) }] : []),
     ],
   }))];
@@ -68,154 +72,169 @@ export default function CourseLibrary({ onLesson, onReading, onSpeak }: {
     .filter((u) => u.entries.length);
   const count = units.reduce((n, u) => n + u.entries.length, 0);
   const completed = units.reduce((n, u) => n + u.entries.filter((e) => done.has(e.id)).length, 0);
+  const index = levels.flatMap((level) => {
+    const group = units.filter((u) => u.level === level);
+    const all = group.flatMap((u) => u.entries);
+    return group.length ? [{ level, units: group.length, total: all.length, n: all.filter((e) => done.has(e.id)).length }] : [];
+  });
+  const [expanded, setExpanded] = useState(false);
+  const preferred = levels.includes(filter) ? filter : currentLevel;
+  const activeLevel = visible.some((u) => u.level === preferred) ? preferred : visible[0]?.level ?? preferred;
+  const active = index.find((l) => l.level === activeLevel)!;
+  const indexToggle = useRef<HTMLButtonElement>(null);
+  const register = useRef<HTMLDivElement>(null);
+  const draw = useRef(false);
+  useGSAP(() => {
+    if (!draw.current || reducedMotion() || startedByKey()) return;
+    gsap.fromTo(register.current, { y: -10, opacity: 0.65 }, { y: 0, opacity: 1, duration: 0.22, ease: E, clearProps: "transform,opacity" });
+  }, { scope: register, dependencies: [filter], revertOnUpdate: true });
+
+  function choose(value: string, pointer = false) {
+    draw.current = pointer;
+    setFilter(value);
+    setExpanded(false);
+    setToggled({});
+    // A sticky drawer can be picked halfway down a long register.
+    if (register.current && register.current.getBoundingClientRect().top < 0) {
+      register.current.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }
   const isOpen = (level: string) =>
-    toggled[level] ?? (level === "foundation" || level === currentLevel || filter === level || Boolean(needle));
-  const root = useRef<HTMLDivElement>(null);
-  // The path board fills in like a progress report: stops rise, then each bar draws to its value.
-  useGSAP(
-    () => {
-      if (reducedMotion()) return;
-      gsap.timeline()
-        .from(quiet(root.current!.querySelectorAll(".path-stop")), { y: 12, opacity: 0, stagger: 0.05, duration: 0.35, clearProps: "transform,opacity,visibility,transition" })
-        .from(".path-bar > span", { scaleX: 0, transformOrigin: "left center", stagger: 0.05, duration: 0.6, ease: "power2.out", clearProps: "transform" }, "-=0.2");
-    },
-    { scope: root },
-  );
-  const goTo = (level: string) => {
-    setFilter(level);
-    setToggled((t) => ({ ...t, [level]: true }));
-    requestAnimationFrame(() =>
-      document.getElementById(`level-${level}`)?.scrollIntoView({
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: "start",
-      }),
-    );
-  };
-  return <div className="course-library" ref={root}>
+    toggled[level] ?? (level === active.level || Boolean(needle));
+  const groups = index.filter(({ level }) => visible.some((u) => u.level === level))
+    .sort((a, b) => Number(b.level === active.level) - Number(a.level === active.level));
+  const next = groups.flatMap(({ level }) => isOpen(level) ? visible.filter((u) => u.level === level) : [])
+    .flatMap((u) => u.entries).find((e) => !done.has(e.id));
+
+  return <div className="course-library">
     <header className="page-head">
       <h1>Course library.</h1>
       <p className="lede">Characters, everyday exchanges, songs and drama scenes. Choose a level, then open a lesson.</p>
     </header>
-    {/* The path at a glance: one stop per level, progress under each, the current one marked. */}
-    <nav className="path-board" aria-label="Your path through the course">
-      {levels.filter((l) => units.some((u) => u.level === l)).map((level) => {
-        const all = units.filter((u) => u.level === level).flatMap((u) => u.entries);
-        const n = all.filter((e) => done.has(e.id)).length;
-        const complete = all.length > 0 && n === all.length;
-        return (
-          <button
-            key={level}
-            className={`path-stop ${level === currentLevel ? "is-current" : ""} ${complete ? "is-done" : ""}`}
-            aria-current={level === currentLevel ? "step" : undefined}
-            onClick={() => goTo(level)}
-          >
-            <span className="path-label">
-              {shortName(level)}
-              {complete && <Check size={14} weight="bold" aria-label="complete" />}
-            </span>
-            <span className="path-bar" aria-hidden>
-              <span style={{ width: `${all.length ? (n / all.length) * 100 : 0}%` }} />
-            </span>
-            <small className="tabular">{n} / {all.length}</small>
+    <div className="room-paper catalogue">
+      <div className="catalogue-index">
+        <nav className="level-index" aria-label="Your path through the course">
+          <button className="index-toggle" ref={indexToggle} aria-expanded={expanded} aria-controls="level-drawers" onClick={() => setExpanded(!expanded)}>
+            <span className="brass-label">{shortName(active.level)}</span>
+            <span className="tabular">{active.n} / {active.total}</span>
+            <CaretRight size={18} weight="bold" aria-hidden />
           </button>
-        );
-      })}
-    </nav>
-    <div className="library-summary">
-      <p>
-        <strong>{packUnits.length}</strong> course units · <strong>{count}</strong> lessons and activities · {completed} finished
-      </p>
-      <p className="small muted">Levels describe the material, not your HSK readiness. The order is a guide; revisit anything.</p>
-    </div>
-    <div className="library-filters">
-      <div className="field">
-        <label htmlFor="library-filter">Show lessons</label>
-        <select id="library-filter" value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="all">All lessons</option>
-          <option value="unfinished">Not finished yet</option>
-          <option value="words">New words</option>
-          <option value="grammar">Grammar & usage</option>
-          <option value="read">Readings & dialogues</option>
-          <option value="speak">Role-plays</option>
-          {levels.filter((l) => units.some((u) => u.level === l)).map((l) => (
-            <option key={l} value={l}>{shortName(l)}{l === "foundation" ? "" : " course"}</option>
-          ))}
-        </select>
+          <div id="level-drawers">
+            {index.map(({ level, n, total }) => (
+              <button key={level} className="level-front" aria-pressed={active.level === level}
+                aria-current={level === currentLevel ? "step" : undefined}
+                onClick={(event) => {
+                  choose(level, event.detail > 0);
+                  if (expanded) indexToggle.current?.focus();
+                }}>
+                <span className="brass-label">{shortName(level)}{n === total && <Check size={16} weight="bold" aria-label="complete" />}</span>
+                <span className="tabular">{n} / {total}</span>
+                <span className="drawer-measure" aria-hidden><span style={{ width: `${100 * n / total}%` }} /></span>
+              </button>
+            ))}
+          </div>
+        </nav>
+        <div className="library-summary">
+          <p>
+            <strong>{packUnits.length}</strong> course units · <strong>{count}</strong> lessons and activities · {completed} finished
+          </p>
+          <p className="small muted">Take the levels in order, or go back to any lesson.</p>
+        </div>
       </div>
-      <div className="field">
-        <label htmlFor="library-search">Find a lesson</label>
-        <input id="library-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Topic, title or 中文" />
-      </div>
-    </div>
-    {visible.length === 0 && <p role="status">No lessons match. Try another level or a shorter search.</p>}
-    {levels.filter((l) => visible.some((u) => u.level === l)).map((level) => {
-      const own = visible.filter((u) => u.level === level);
-      const all = units.filter((u) => u.level === level).flatMap((u) => u.entries);
-      const n = all.filter((e) => done.has(e.id)).length;
-      return (
-        <details
-          className="course-level"
-          id={`level-${level}`}
-          key={`${level}-${filter}-${needle ? "search" : "browse"}`}
-          open={isOpen(level)}
-          onToggle={(e) => {
-            const open = e.currentTarget.open;
-            setToggled((t) => (t[level] === open ? t : { ...t, [level]: open }));
-          }}
-        >
-          <summary>
-            <CaretRight size={16} weight="bold" className="level-caret" aria-hidden />
-            <h2>{levelNames[level][0]}</h2>
-            <span className="level-summary">
-              <span>{levelNames[level][1]}</span>
-              <small className="tabular">
-                {units.filter((u) => u.level === level).length} units · {all.length} lessons · {n} finished
-              </small>
-            </span>
-          </summary>
-          {own.map((u) => {
-            const finished = u.entries.filter((e) => done.has(e.id)).length;
+      <div className="lesson-register">
+        <div className="library-filters">
+          <div className="field">
+            <label htmlFor="library-filter">Show lessons</label>
+            <select id="library-filter" value={filter} onChange={(e) => choose(e.target.value)}>
+              <option value="all">All lessons</option>
+              <option value="unfinished">Not finished yet</option>
+              <option value="words">New words</option>
+              <option value="grammar">Grammar & usage</option>
+              <option value="read">Readings & dialogues</option>
+              <option value="speak">Role-plays</option>
+              {levels.filter((l) => units.some((u) => u.level === l)).map((l) => (
+                <option key={l} value={l}>{shortName(l)}{l === "foundation" ? "" : " course"}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="library-search">Find a lesson</label>
+            <input id="library-search" type="search" value={query} onChange={(e) => { setQuery(e.target.value); setToggled({}); }} placeholder="Topic, title or 中文" />
+          </div>
+        </div>
+        <div className="register-pages" ref={register}>
+          {visible.length === 0 && <p role="status">No lessons match. Try another level or a shorter search.</p>}
+          {groups.map(({ level, units: unitCount, total, n }) => {
+            const own = visible.filter((u) => u.level === level);
+            const first = own.find((u) => next && u.entries.includes(next));
+            if (first && next) {
+              own.unshift(...own.splice(own.indexOf(first), 1));
+              first.entries = [next, ...first.entries.filter((e) => e !== next)];
+            }
             return (
-              <section className="course-unit" key={u.id}>
-                <div className="section-title">
-                  <h3>
-                    {u.title}
-                    {u.titleZh && <span className="unit-zh" lang="zh-CN">{u.titleZh}</span>}
-                  </h3>
-                  {finished > 0 && (
-                    <small className="unit-status tabular">
-                      {finished === u.entries.length && <Check size={14} weight="bold" aria-hidden />}
-                      {finished} / {u.entries.length} finished
+              <details
+                className="course-level"
+                id={`level-${level}`}
+                key={`${level}-${filter}-${needle ? "search" : "browse"}`}
+                open={isOpen(level)}
+              >
+                <summary onClick={(event) => {
+                  event.preventDefault();
+                  setToggled({ ...toggled, [level]: !isOpen(level) });
+                }}>
+                  <CaretRight size={16} weight="bold" className="level-caret" aria-hidden />
+                  <h2>{levelNames[level][0]}</h2>
+                  <span className="level-summary">
+                    <span>{levelNames[level][1]}</span>
+                    <small className="tabular">
+                      {unitCount} units · {total} lessons · {n} finished
                     </small>
-                  )}
-                </div>
-                <p className="small muted">{u.detail}</p>
-                {u.preparation && <p className="small muted">Suggested preparation: {u.preparation}.</p>}
-                <div className="course-lessons">
-                  {u.entries.map((e) => (
-                    <div key={e.id}>
-                      <div>
-                        <h4>
-                          {e.title}
-                          {done.has(e.id) && <Check size={16} weight="bold" className="lesson-done" aria-label="finished" />}
-                        </h4>
-                        {e.detail && <p lang={e.kind === "read" ? "zh-CN" : undefined}>{e.detail}</p>}
-                        {e.meta && <small>{e.meta}</small>}
+                  </span>
+                </summary>
+                {isOpen(level) && own.map((u) => {
+                  const finished = u.entries.filter((e) => done.has(e.id)).length;
+                  return (
+                    <section className="course-unit" key={u.id}>
+                      <div className="section-title">
+                        <h3>
+                          {u.title}
+                          {u.titleZh && <span className="unit-zh" lang="zh-CN">{u.titleZh}</span>}
+                        </h3>
+                        {finished > 0 && (
+                          <small className="unit-status tabular">
+                            {finished === u.entries.length && <Check size={14} weight="bold" aria-hidden />}
+                            {finished} / {u.entries.length} finished
+                          </small>
+                        )}
                       </div>
-                      <div className="actions">
-                        <button className="text-button" aria-label={`${action[e.kind]} ${e.title}`} onClick={e.open}>
-                          {action[e.kind]} <Arrow />
-                        </button>
+                      <div className="course-lessons">
+                        {u.entries.map((e) => (
+                          <div className={e === next ? "register-line is-next" : "register-line"} key={e.id}>
+                            <GalleyFace text={e.type} />
+                            <div className="lesson-slug">
+                              <h4>
+                                {e.title}
+                                {done.has(e.id) && <Check size={16} weight="bold" className="lesson-done" aria-label="finished" />}
+                              </h4>
+                              {e.detail && <p lang={e.kind === "read" ? "zh-CN" : undefined}>{e.detail}</p>}
+                              {e.meta && <small>{e.meta}</small>}
+                              <button className="register-open" aria-label={`${action[e.kind]} ${e.title}`} onClick={e.open}>
+                                {action[e.kind]} <Arrow />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
+                      <p className="small muted">{u.detail}</p>
+                      {u.preparation && <p className="small muted">Suggested preparation: {u.preparation}.</p>}
+                    </section>
+                  );
+                })}
+              </details>
             );
           })}
-        </details>
-      );
-    })}
-    <p className="small content-note">Original course drafts · native educator review pending.</p>
+        </div>
+      </div>
+    </div>
   </div>;
 }

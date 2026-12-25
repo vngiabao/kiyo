@@ -1,0 +1,198 @@
+/* Review keeps its violet press ramp even when More opens from another room. */
+:root {
+  --p-desk-review: var(--p-violet);
+  --p-desk-review-edge: var(--p-violet-edge);
+  --p-desk-review-side: var(--p-violet-side);
+}
+
+html:has(.press-desk[open]) { overflow: hidden; }
+
+.study-menu.press-desk {
+  --font-display: var(--p-latin);
+  --p-desk-row: 52px;
+  --p-desk-gap: 6px;
+  position: fixed;
+  inset: var(--mast) clamp(12px, var(--p-desk-right, 16px), 100% - 756px) auto auto;
+  width: 744px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100dvh - var(--mast) - 12px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  font: 600 16px/1.3 var(--p-latin);
+  color: var(--p-stock);
+  background: var(--p-walnut);
+  box-shadow: inset 0 0 0 2px var(--p-well), 0 4px 0 var(--p-well), 0 26px 44px -18px var(--p-shadow);
+}
+
+.press-desk[open] { display: flex; flex-direction: column; }
+.study-menu.press-desk::backdrop { background: color-mix(in srgb, var(--p-ground) 60%, transparent); }
+.press-desk ::selection { background: var(--p-hue-face-2); color: var(--p-ink); }
+
+.study-menu.press-desk header {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 10px 0 18px;
+  margin: 0;
+  background: var(--p-walnut-2);
+  box-shadow: inset 0 -2px 0 var(--p-well), inset 0 -3px 0 var(--p-walnut);
+}
+
+/* The brass pull is part of the drawer front. */
+.press-desk header::before {
+  content: "";
+  flex: none;
+  width: 42px;
+  height: 13px;
+  border: 4px solid var(--p-brass);
+  border-top: 0;
+  border-radius: 2px 2px 9px 9px;
+  box-shadow: 0 2px 0 var(--p-brass-2), 0 5px 4px -1px var(--p-well);
+}
+
+.study-menu.press-desk header h2 {
+  flex: 1;
+  font: 700 28px/1.15 var(--font-display);
+  color: var(--p-stock);
+}
+
+.press-desk header button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--p-stock);
+  border-radius: 4px;
+}
+
+.study-menu.press-desk nav {
+  display: grid;
+  grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
+  gap: 4px 16px;
+  align-content: start;
+  min-height: 0;
+  margin: 0;
+  padding: 0 16px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--p-brass-2) var(--p-well);
+  scrollbar-width: thin;
+}
+
+.press-desk section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.press-desk section:first-child { grid-row: span 3; --p-desk-row: 64px; }
+
+.press-desk h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  margin: 0;
+  color: var(--p-brass);
+  font: 600 16px/1.25 var(--p-latin);
+  letter-spacing: normal;
+}
+
+.press-desk h3::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--p-brass-2) 45%, var(--p-walnut));
+  box-shadow: 0 1px 0 var(--p-well);
+}
+
+.study-menu.press-desk nav button {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--p-desk-row);
+  padding: 4px 14px 6px;
+  text-align: left;
+  font: 600 18px/1.25 var(--p-latin);
+  color: var(--p-ink);
+  background: var(--p-paper);
+  border: 0;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 var(--p-highlight), inset 0 -2px 0 var(--p-slug-shoulder), 0 2px 0 var(--p-well);
+}
+
+.press-desk nav button + button { margin-top: var(--p-desk-gap); }
+.study-menu.press-desk section:first-child button { font-size: 20px; }
+
+.study-menu.press-desk nav button span[lang] {
+  width: 48px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--p-hue);
+  font: 600 21px/1.25 var(--p-han);
+}
+
+.study-menu.press-desk nav button.is-due {
+  --p-hue: var(--p-desk-review);
+  color: var(--p-on-hue);
+  background: var(--p-hue);
+  transform: translateY(-2px);
+  box-shadow: inset 0 -2px 0 var(--p-desk-review-edge), 0 3px 0 var(--p-desk-review-side), 0 5px 0 var(--p-well);
+}
+
+.study-menu.press-desk nav .is-due span[lang] { color: inherit; }
+.study-menu.press-desk nav .is-due span:last-child {
+  padding: 4px 8px;
+  border-radius: 3px;
+  color: var(--p-brass-ink);
+  background: var(--p-brass);
+  box-shadow: inset 0 -2px 0 var(--p-brass-2);
+  font: 700 16px/1.25 var(--p-latin);
+  font-variant-numeric: tabular-nums;
+}
+
+.press-desk button:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+@media (hover: hover) and (pointer: fine) {
+  .press-desk header button:hover { background: var(--p-well); }
+  .study-menu.press-desk nav button:hover { background: var(--p-hue-soft); }
+  .study-menu.press-desk nav .is-due:hover { background: var(--p-desk-review-edge); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .study-menu.press-desk nav button:active:not(:focus-visible) { transform: translateY(1px); }
+}
+
+@media (width < 900px) {
+  .study-menu.press-desk {
+    --p-desk-bottom: calc(12px + env(safe-area-inset-bottom));
+    --p-desk-row: 48px;
+    --p-desk-gap: 4px;
+    inset: auto 0 var(--p-desk-bottom);
+    margin-inline: auto;
+    width: 366px;
+    max-height: calc(100dvh - var(--p-desk-bottom) - env(safe-area-inset-top) - 12px);
+  }
+  .study-menu.press-desk header { min-height: 56px; gap: 10px; padding-inline: 12px 6px; }
+  .press-desk header::before { width: 28px; height: 11px; }
+  .study-menu.press-desk header h2 { font-size: clamp(20px, 6vw, 24px); }
+  .study-menu.press-desk nav { grid-template-columns: minmax(0, 1fr); padding-inline: 10px; }
+  .press-desk section:first-child { grid-row: auto; --p-desk-row: inherit; }
+  .study-menu.press-desk nav button { gap: 8px; padding-inline: 8px 10px; }
+  .study-menu.press-desk section:first-child button { font-size: 18px; }
+}
+
+/* The shell switches from its masthead to the tab bar at 820px. */
+@media (max-width: 820px) {
+  .study-menu.press-desk { --p-desk-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 8px); }
+}
+
+@media (width < 900px) and (max-height: 700px) {
+  .study-menu.press-desk { --p-desk-row: 44px; }
+}

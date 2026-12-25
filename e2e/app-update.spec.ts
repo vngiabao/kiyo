@@ -76,7 +76,8 @@ test("installed production shell adopts a release without replacing an active le
     await page.getByRole("button", { name: "Save and exit", exact: true }).click();
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await page.waitForFunction(() => (window as any).releaseDocumentMarker === undefined);
-    await expect(page.locator(".main-nav").getByRole("button", { name: "Course library", exact: true })).toBeVisible();
+    // v3 nav: the masthead shows Today/Read/Listen/Speak; the app is up once the nav renders.
+    await expect(page.locator(".main-nav").getByRole("button", { name: "Today", exact: true })).toBeVisible();
     expect(await savedName(page)).toBe("Release Reader");
     await context.setOffline(true);
     await page.reload();

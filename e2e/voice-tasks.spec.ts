@@ -60,8 +60,10 @@ async function openTask(page: Page, taskId: string, quiet = true) {
   );
   await page.goto("/");
   // The Listen trail shows one unit at a time; the library finds any lesson by title.
+  // v3 nav: the course library lives in the study desk.
+  await page.locator(".desktop-more").click();
   await page
-    .locator(".main-nav")
+    .getByRole("dialog", { name: "Your study desk" })
     .getByRole("button", { name: "Course library", exact: true })
     .click();
   await page.getByLabel("Find a lesson").fill(task.lessonTitle);

@@ -12,7 +12,8 @@ import { browserSpeech, hasSayoClip } from "./audio";
 import { reactionMood } from "./sayo-voice";
 import { cueSayo, onSayoCue } from "./sayo-director";
 
-const SPOT = ".unit-card, .path-stop, .sayo-card, .choice, .hsk-choices label, .lead-glyph, .scenario-options button";
+// v3 surfaces (.sayo-card, .choice, .lead-glyph) take their hover from the type shoulder, not a cursor wash.
+const SPOT = ".unit-card, .path-stop, .hsk-choices label, .scenario-options button";
 const MAGNET = ".button:not(.secondary):not(:disabled)";
 const INTERACTIVE = "button, a, input, select, textarea, label, summary, [role=button], [role=radio], [role=tab], [contenteditable], dialog, .word-card, .stamp";
 // Her recorded lines that fit being poked (zh, pinyin, English).
@@ -52,7 +53,7 @@ export function startInteractions(opts: { voiceURI: () => string | undefined; qu
       const next = { r: lerp(now.r, target.r, 0.12), x: lerp(now.x, target.x, 0.12), y: lerp(now.y, target.y, 0.12) };
       leans.set(el, next);
       // Lean the artwork, not the frame, so her halo and card stay upright.
-      const img = el.querySelector("img");
+      const img = el.querySelector<HTMLElement>(".puppet, img"); // the layered Sayo leans as one piece
       if (img) {
         img.style.rotate = `${next.r.toFixed(2)}deg`;
         img.style.translate = `${next.x.toFixed(2)}px ${next.y.toFixed(2)}px`;

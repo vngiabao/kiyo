@@ -427,6 +427,8 @@ export interface CompiledScenario {
   context: string;
   goal: string;
   partner: string;
+  /** The partner's name in English letters, for English sentences. */
+  partnerName?: string;
   turns: { text: string; pinyin: string; meaning: string; intent: string; examples: string[]; phrase: string; test: (s: string) => boolean }[];
 }
 export interface CompiledText {
@@ -562,6 +564,7 @@ export function compilePack(p: ContentPack) {
         context: c.context,
         goal: c.goal,
         partner: c.partner?.name ?? "林安",
+        partnerName: (c.partner?.name ?? "林安") === "林安" ? "Lin An" : undefined,
         turns: c.turns.map((t) => {
           const accept = (t.accept ?? []).map((r) => new RegExp(r));
           const examples = t.examples.map(clean);

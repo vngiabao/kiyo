@@ -202,7 +202,7 @@ function DialogueTask({ t, profile, submitted, revealed, onAnswer, onHeard, hear
             {player.playing ? <Stop size={26} weight="fill" /> : <Play size={28} weight="fill" />}
           </button>
           <span className="audio-caption">
-            {player.playing ? `Line ${player.current + 1} of ${t.lines.length}` : heard ? "Play again · Space" : "Play the conversation · Space"}
+            {player.playing ? `Line ${player.current + 1} of ${t.lines.length}` : <>{heard ? "Play again" : "Play the conversation"}<span className="key-hint"> · Space</span></>}
           </span>
           <ol className="convo-dots" aria-hidden>
             {t.lines.map((_, i) => (

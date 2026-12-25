@@ -1,17 +1,18 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sfx } from "./sfx";
 import {
   ChatCircle,
   ArrowCounterClockwise,
   Check,
 } from "@phosphor-icons/react";
-import { AudioButton, Arrow, Recorder } from "./components";
+import { AudioButton, Arrow, Pinyin, Recorder } from "./components";
 import { db, saveAttempt } from "./db";
 import { normalize } from "./learning";
 import { packScenarios, packUnits } from "./content";
 import type { Profile } from "./types";
 import { baseScenarios } from "./dialogue-data";
 import { useLiveQuery } from "dexie-react-hooks";
+import { E, gsap, reducedMotion, startedByKey, useGSAP } from "./motion";
 /** Built-in rehearsals first, then one role-play per content pack. */
 const scenarios = [...baseScenarios, ...packScenarios];
 // Role-plays sit under their unit's course level; the built-in ones are "Foundation".
@@ -52,6 +53,7 @@ export default function Conversation({
       .map((s) => s.lessonId),
   );
   const shownLevel = level ?? scenarioLevel(scenarioId);
+  const pageRef = useRef<HTMLDivElement>(null);
   const start = useRef(Date.now()),
     turnStart = useRef(Date.now());
   const scenario = scenarios.find((s) => s.id === scenarioId)!,
@@ -122,10 +124,33 @@ export default function Conversation({
       setBusy(false);
     }
   }
+  // After an accepted reply the field is ready for the next turn: in view and focused (keyboard flow).
+  useEffect(() => {
+    if (!active || history.length < 2) return;
+    const field = pageRef.current?.querySelector<HTMLInputElement>("#reply");
+    if (!field) return;
+    field.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    field.focus({ preventScroll: true });
+  }, [history.length, active]);
+  // v3 moment (spec FR-012): after an accepted reply, the line you heard and your reply print as a pair (180 ms).
+  useGSAP(
+    () => {
+      if (reducedMotion() || startedByKey() || history.length < 2) return;
+      const pair = pageRef.current?.querySelectorAll(".chat-history .bubble");
+      if (!pair?.length) return;
+      // The two lines print like the lesson's impression: pressed down, then settling (250 ms in all; it runs every turn, so
+      // it stays short, and a reply sent with Enter lands at once).
+      gsap.fromTo(
+        Array.from(pair).slice(-2),
+        { y: -8, opacity: 0, scaleY: 1.04 },
+        { y: 0, opacity: 1, scaleY: 1, duration: 0.2, ease: E, stagger: 0.05, transformOrigin: "50% 0", clearProps: "transform,opacity" },
+      );
+    },
+    { dependencies: [history.length], scope: pageRef },
+  );
   return (
-    <div className="conversation-page">
-      <div className="page-head">
-        <p className="eyebrow"><span lang="zh-CN">说</span> Speak</p>
+    <div className="conversation-page press-page" ref={pageRef}>
+      <div className="page-head page-proof">
         <h1>Find a moment to use the words.</h1>
         <p>Guided role-plays. Hear the line, then answer in Chinese.</p>
       </div>
@@ -162,14 +187,17 @@ export default function Conversation({
           </div>
           <p>{scenario.context}</p>
           <div className="mission-note">
-            <span>Your intention</span>
-            <p>{scenario.goal}</p>
+            <span>What to do</span>
+            <p>
+              {scenario.goal.split(" · ").map((g, i, all) => (
+                <span key={i}>
+                  <span className="nw">{g}{i < all.length - 1 ? " ·" : ""}</span>{" "}
+                </span>
+              ))}
+            </p>
           </div>
           <p className="small">
-            Guided rehearsal · original script
-            <br />
-            Responses checked against limited patterns. Open-ended AI
-            conversation is not connected.
+            {scenario.partnerName ?? "Your partner"} understands a few set replies.
           </p>
         </aside>
         <section className="conversation-space">
@@ -182,6 +210,7 @@ export default function Conversation({
                 {scenario.partner === "林安" ? "Meet Lin An." : <span lang="zh-CN">{scenario.partner}</span>}
               </h2>
               <p>{scenario.place}</p>
+              {/* Desktop: the scene's context and intention print on the playbill (the phone keeps them in the index, K5). */}
               <button
                 className="button"
                 onClick={() => {
@@ -192,6 +221,18 @@ export default function Conversation({
               >
                 Begin conversation <Arrow />
               </button>
+              <p className="playbill-context">{scenario.context}</p>
+              <div className="playbill-goal">
+                <span>What to do</span>
+                <p>
+                  {/* Each intention stays whole, and a separator never starts a line. */}
+                  {scenario.goal.split(" · ").map((g, i, all) => (
+                    <span key={i}>
+                      <span className="nw">{g}{i < all.length - 1 ? " ·" : ""}</span>{" "}
+                    </span>
+                  ))}
+                </p>
+              </div>
             </div>
           ) : done ? (
             <div className="conversation-welcome">
@@ -231,8 +272,9 @@ export default function Conversation({
               </div>
               <div className="chat-history">
                 {history.slice(-4).map((h, i) => (
-                  <div key={i} className={`bubble ${h.who}`} lang="zh-CN">
-                    {h.text}
+                  <div key={i} className={`bubble ${h.who}`}>
+                    <span className="who">{h.who === "you" ? "You" : <span lang="zh-CN">{scenario.partner}</span>}</span>
+                    <span lang="zh-CN">{h.text}</span>
                   </div>
                 ))}
               </div>
@@ -250,14 +292,14 @@ export default function Conversation({
                     setSupportUsed(true);
                   }}
                 >
-                  {help ? "Hide support" : "Show transcript & help"}
+                  {help ? "Hide help" : "Show transcript & help"}
                 </button>
                 {help && (
                   <>
                     <p className="chinese" lang="zh-CN">
                       {current.text}
                     </p>
-                    <p className="pinyin">{current.pinyin}</p>
+                    <Pinyin text={current.pinyin} className="pinyin" />
                     <p>{current.meaning}</p>
                   </>
                 )}
@@ -310,8 +352,7 @@ export default function Conversation({
                   </p>
                 )}
                 <p className="small">
-                  Type after speaking, or use text alone. This rehearsal does
-                  not score your voice.
+                  Say it aloud first if you like, then type it.
                 </p>
               </div>
             </>

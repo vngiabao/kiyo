@@ -70,7 +70,7 @@ export function AudioButton({
       </button>
       {large && (
         <span className="audio-caption">
-          {playing ? "Listening…" : "Play · Space"}
+          {playing ? "Listening…" : <>Play<span className="key-hint"> · Space</span></>}
         </span>
       )}
       {error && (
@@ -107,6 +107,8 @@ export function Pinyin({
 }) {
   const out: React.ReactNode[] = [];
   let last = 0;
+  // Compose tone marks (i + U+0304 → ī) so no font draws a detached macron.
+  text = text.normalize("NFC");
   for (const m of text.matchAll(syllable)) {
     if (m.index! > last) out.push(text.slice(last, m.index));
     out.push(

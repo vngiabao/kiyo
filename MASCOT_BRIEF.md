@@ -2,7 +2,7 @@
 
 > **Status:** the current Sayo art is kept for now. Only `thumbsup` and `run` are missing; see `prompts/sayo-pose-revisions.md`. The redesign below is for a later, commissioned version.
 
-# Illustrator brief: 小夜 Sayo, Tingjian's study mentor
+# Illustrator brief: 小夜 Sayo, Kiyo's study mentor
 
 **Purpose:** commission an original character to replace the current placeholder artwork. The placeholders were AI-generated and resemble a real performer. The commissioned design must be clearly original, must not depict or evoke any real person, and must not reuse any existing character, costume or promotional artwork (music labels, streaming services, film or anime characters).
 

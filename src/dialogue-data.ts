@@ -3,6 +3,7 @@ export const baseScenarios = [
     id: "meet",
     title: "A familiar face",
     partner: "林安",
+    partnerName: "Lin An",
     place: "At a language exchange",
     context:
       "You’ve just sat down next to Lin An. Introduce yourself and keep the conversation moving.",
@@ -50,6 +51,7 @@ export const baseScenarios = [
     id: "cafe",
     title: "A table for two",
     partner: "林安",
+    partnerName: "Lin An",
     place: "At the neighborhood café",
     context:
       "You and Lin An stop for a drink. Ask for what you want and make a small plan.",

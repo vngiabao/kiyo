@@ -23,7 +23,7 @@
   color: var(--hue);
   background: color-mix(in srgb, var(--hue) 14%, transparent);
   box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--hue) 18%, transparent);
-  font-family: var(--font-han, "Noto Serif SC", serif);
+  font-family: var(--font-han);
   font-size: 64px;
   font-weight: 600;
   line-height: 1;
@@ -93,11 +93,15 @@
   justify-content: space-between;
   gap: 12px 24px;
   margin: 12px auto 0;
-  width: min(100% - 32px, 1180px);
+  /* Same edges as the page column (.main-content: --measure minus its gutters). */
+  width: min(100% - 2 * var(--gutter), var(--measure) - 2 * var(--gutter));
   padding: 14px 20px;
   border-radius: var(--r-lg);
-  border: 1px solid color-mix(in srgb, var(--sound) 45%, var(--rule));
-  background: color-mix(in srgb, var(--sound) 10%, var(--sheet));
+  /* A plain sheet: the button carries the only colour (amber belongs to sound). */
+  border: 1px solid var(--rule-strong);
+  background: var(--sheet);
 }
+/* The banner takes the room the page's top padding used, so Today stays above the fold. */
+.signin-banner + .main-content { padding-top: 24px; }
 .signin-banner p { margin: 0; font-size: 18px; color: var(--ink); line-height: 1.45; max-width: 62ch; }
 .signin-banner .button { min-height: 48px; font-size: 16px; }

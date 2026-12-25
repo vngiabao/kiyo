@@ -138,8 +138,7 @@ export async function acceptAccount(next: Account | null) {
   if (!next) {
     report({
       phase: authConfigured ? "signed-out" : "unconfigured",
-      message:
-        "Your progress is saved on this device. Sign in when cloud sync is available.",
+      message: "Your progress is saved on this device.",
     });
     return;
   }

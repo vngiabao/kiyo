@@ -1,4 +1,4 @@
-/* Tingjian 听见 · Night Study
+/* Kiyo 清 · Night Study
  * Oura-inspired midnight surfaces, pale blue actions, quiet teal accents.
  * Chinese leads; pinyin follows; English supports.
  * Motion: transform/opacity only, ease-out, under 300ms, never on hot paths.
@@ -1307,10 +1307,8 @@ html[data-tones="on"] .pinyin .t5 {
   border-bottom: 1px solid var(--rule);
 }
 .anatomy-whole span {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--accent);
   margin-right: 8px;
 }
@@ -1320,12 +1318,10 @@ html[data-tones="on"] .pinyin .t5 {
 }
 .note-kind {
   display: inline-block;
-  margin-right: 10px;
-  font-size: 14px;
+  margin-right: 8px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-2);
+  color: var(--accent);
 }
 .anatomy-words {
   margin: 0;

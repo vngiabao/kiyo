@@ -55,7 +55,7 @@ export function OfflinePanel() {
         <div>
           <dt>Storage</dt>
           <dd>
-            {info?.persisted ? "Kept: the browser won’t clear it to free space" : "Not protected: the browser may clear it if space runs low"}
+            {info?.persisted ? "Protected from automatic cleanup" : "The browser may clear data when space runs low."}
             {info?.usedMB != null && <span className="muted tabular"> · {info.usedMB} MB used</span>}
           </dd>
         </div>
@@ -120,9 +120,10 @@ function DictionaryPanel() {
   }
   return (
     <div className="offline-dict">
+      <h3>Offline dictionary</h3>
       <dl className="offline-facts">
         <div>
-          <dt>Dictionary</dt>
+          <dt>Files</dt>
           <dd className="tabular">
             {progress !== null
               ? `Saving… ${Math.round((progress / manifest.shards) * 100)}%`
@@ -151,7 +152,14 @@ function DictionaryPanel() {
         </p>
       )}
       <p className="small muted">
-        Dictionary: {manifest.attribution} Licence {manifest.license}.
+        {/* The licence's URL becomes a link instead of printing raw. */}
+        Dictionary: {manifest.attribution}{" "}
+        {(() => {
+          const url = manifest.license.match(/https?:\/\/[^\s)]+/)?.[0];
+          const name = manifest.license.replace(/\(?\s*https?:\/\/[^\s)]+\s*\)?/, "").trim() || "Licence";
+          return url ? <a href={url} target="_blank" rel="noreferrer">{name}</a> : <>Licence {manifest.license}</>;
+        })()}
+        .
       </p>
     </div>
   );

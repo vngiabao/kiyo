@@ -83,7 +83,7 @@ export default defineConfig({
         // Access must finish its server-side callback before the offline shell
         // handles app navigation; otherwise an expired login cannot recover.
         navigateFallbackDenylist: [/^\/cdn-cgi\//, /^\/api\//],
-        globPatterns: ["**/*.{js,css,html,svg,woff2,mp3,json,png,webp}"],
+        globPatterns: ["**/*.{js,css,html,svg,woff2,mp3,json,png,webp,jpg}"],
         // Sayo's daily note: push and notification-click handlers (public/push-sw.js).
         importScripts: ["push-sw.js"],
         // CJK fonts ship as ~100 unicode-range slices per weight; cache the

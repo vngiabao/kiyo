@@ -14,16 +14,22 @@ import {
 } from "./hanzi";
 import { AudioButton, Arrow, Pinyin } from "./components";
 import { Journey, PathMap, stoneIcon, type PathNode, type PathUnit } from "./PathMap";
+import { TypeCase } from "./TypeCase";
+import { StrokeGlyph } from "./StrokeGlyph";
+import { GalleyFace } from "./GalleyFace";
+import { moLines } from "./Mascot";
+import { playFlight, rememberFlight } from "./motion";
 import type { Memory, Profile } from "./types";
 import { useSpeech } from "./useSpeech";
 
 const reduceMotion = () =>
   typeof matchMedia !== "undefined" &&
   matchMedia("(prefers-reduced-motion: reduce)").matches;
-const token = (name: string, fallback: string) =>
+// Read colour tokens where the stage sits, so a v3 paper surface (press.css) can re-map them.
+const token = (name: string, fallback: string, el?: Element | null) =>
   typeof document === "undefined"
     ? fallback
-    : getComputedStyle(document.documentElement)
+    : getComputedStyle(el ?? document.documentElement)
         .getPropertyValue(name)
         .trim() || fallback;
 
@@ -65,12 +71,12 @@ export function HanziStage({
       padding: Math.round(size * 0.06),
       showOutline: practice,
       showCharacter: !practice && !(autoplay && !reduceMotion()),
-      strokeColor: token("--ink", "#1d1c1a"),
-      radicalColor: radical ? token("--accent", "#22406a") : null,
+      strokeColor: token("--ink", "#1d1c1a", host.current),
+      radicalColor: radical ? token("--accent", "#22406a", host.current) : null,
       // hanzi-writer only parses hex/rgb() colours, so it gets its own solid token.
-      outlineColor: token("--writer-outline", "#34435f"),
-      highlightColor: token("--accent", "#22406a"),
-      drawingColor: token("--ink", "#1d1c1a"),
+      outlineColor: token("--writer-outline", "#34435f", host.current),
+      highlightColor: token("--accent", "#22406a", host.current),
+      drawingColor: token("--ink", "#1d1c1a", host.current),
       strokeAnimationSpeed: 1.4,
       delayBetweenStrokes: 140,
       renderer: "svg",
@@ -195,7 +201,7 @@ export function CharacterAnatomy({
         </p>
       )}
       <p className="anatomy-note">
-        <span className="note-kind">{entry.noteKind}</span>
+        <span className="note-kind">{entry.noteKind[0].toUpperCase() + entry.noteKind.slice(1)}</span>
         {entry.note}
       </p>
       <dl className="anatomy-words">
@@ -222,6 +228,13 @@ export function CharacterAnatomy({
 }
 
 export type CharStatus = "new" | "met" | "recognised" | "secure";
+/** The one set of words every page uses for a character's status (Read, the wall, Progress, the seal book). */
+export const STATUS_WORD: Record<CharStatus, string> = {
+  new: "Not met yet",
+  met: "Met",
+  recognised: "Can read",
+  secure: "Know well",
+};
 export function charStatus(memory: Memory | undefined, met: boolean): CharStatus {
   if (memory && memory.successes > 0 && memory.card.state !== 3)
     return memory.card.reps >= 3 && memory.card.stability >= 3
@@ -272,7 +285,9 @@ export function ReadHome({
 }) {
   const speech = useSpeech();
   const [tab, setTab] = useState<"path" | "texts" | "all">("path"),
+    [readingLimit, setReadingLimit] = useState(24),
     [open, setOpen] = useState<string | null>(null);
+  const lastCell = useRef<HTMLButtonElement | null>(null);
   const status = useCharacterStatus(),
     known = knownSet(status);
   const sessions = useLiveQuery(() => db.sessions.toArray()) ?? [];
@@ -287,15 +302,19 @@ export function ReadHome({
     nodes: [
       {
         id: l.id,
-        // 一 alone reads like a dash, so the counting unit shows 十.
-        face: <span lang="zh-CN">{l.phrases[0] === "c:一" ? "十" : l.phrases[0].slice(2)}</span>,
+        // The character the learner meets first, drawn from its strokes.
+        face: <StrokeGlyph char={(l.phrases.find((p) => (status[p.slice(2)] ?? "new") === "new") ?? l.phrases[0]).slice(2)} />,
         title: "Meet the characters",
-        detail: `${l.phrases.length} new · about ${l.minutes} min`,
+        detail: (() => {
+          const fresh = l.phrases.filter((p) => (status[p.slice(2)] ?? "new") === "new").length;
+          return fresh ? `${fresh} new · about ${l.minutes} min` : `All met · about ${l.minutes} min`;
+        })(),
         status: done.has(l.id) ? "done" : "open",
         kind: "learn",
         onOpen: () => onLesson(l.id),
       },
-      {
+      // Quick check waits until there is something to check: at least one character met.
+      ...(!l.phrases.some((p) => (status[p.slice(2)] ?? "new") !== "new") ? [] : [{
         id: `listening:${l.id}`,
         face: stoneIcon.check,
         title: "Quick check",
@@ -303,7 +322,7 @@ export function ReadHome({
         status: done.has(`listening:${l.id}`) ? "done" : "open",
         kind: "check",
         onOpen: () => onLesson(l.id, "listening"),
-      },
+      } satisfies PathNode]),
       ...readings
         .filter((r) => r.after === l.id)
         .map(
@@ -324,12 +343,10 @@ export function ReadHome({
   const counts = { met: 0, recognised: 0, secure: 0 };
   for (const s of Object.values(status)) if (s !== "new") counts[s]++;
   return (
-    <div className="read-home">
-      <header className="page-head">
-        <p className="eyebrow">
-          <span lang="zh-CN">读</span> Read
-        </p>
-        <h1>Start from zero. Read a little every day.</h1>
+    <div className="read-home press-page">
+      <div className="page-bench">
+      <header className="page-head page-proof">
+        <h1>{counts.recognised + counts.secure + counts.met ? "Read a little every day." : "Start from zero. Read a little every day."}</h1>
         <p className="lede">
           We begin by counting to ten, then easy words like 你好. Every new
           character comes with its pinyin and its sound, and you can watch it
@@ -337,50 +354,84 @@ export function ReadHome({
         </p>
         <div className="read-tally" aria-label="Character progress">
           <span>
-            <strong>{counts.recognised + counts.secure}</strong> recognised
+            <strong>{counts.recognised + counts.secure}</strong> can read
           </span>
           <span>
-            <strong>{counts.secure}</strong> secure
+            <strong>{counts.secure}</strong> know well
           </span>
           <span>
             <strong>{characters.length}</strong> in this course
           </span>
         </div>
       </header>
+      {/* One Sayo per screen, at the bench (her start line moved here from the trail). */}
+      <aside className="page-sayo">
+        <MoSays state="welcome" say={moLines.start} size={190} side="top" className="is-card" follow />
+      </aside>
+      </div>
       <div className="tabs" role="tablist" aria-label="Reading sections">
         {(
           [
-            ["path", "Character path"],
-            ["texts", "Readings"],
-            ["all", "All characters"],
+            ["path", "Character path", "Path"],
+            ["texts", "Readings", "Readings"],
+            ["all", "All characters", "All"],
           ] as const
-        ).map(([id, label]) => (
+        ).map(([id, label, short]) => (
           <button
             key={id}
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
+            aria-label={label}
           >
-            {label}
+            <span className="tab-full">{label}</span>
+            <span className="tab-short" aria-hidden="true">{short}</span>
           </button>
         ))}
       </div>
       {tab === "path" && (
         <>
-          <PathMap label="Character path" units={readUnits} />
-          <Journey current={0} />
+          <h2 className="sr-only">Character path</h2>
+          <PathMap
+            label="Character path"
+            units={readUnits}
+            renderCase={(u) => {
+              const chars = (u.preview ?? "").split(" ").filter(Boolean);
+              const next = chars.find((c) => (status[c] ?? "new") === "new") ?? chars[0];
+              return (
+                <TypeCase
+                  chars={chars}
+                  status={status}
+                  next={next}
+                  again={new Set()}
+                  onPick={(c, el) => {
+                    lastCell.current = el as HTMLButtonElement;
+                    rememberFlight(el);
+                    setOpen(c);
+                    speech.speak(characterSpeech(c));
+                  }}
+                />
+              );
+            }}
+          />
+          <Journey />
         </>
       )}
       {tab === "texts" && (
         <div className="reading-list">
-          {readings.map((r) => {
-            const c = coverage(r, known);
-            return (
-              <button key={r.id} className="reading-row" onClick={() => onReading(r.id)}>
-                <span className="reading-title" lang="zh-CN">
-                  {r.titleZh}
+          {/* Course order, paged like the dictionary; "Start here" marks the first reading not yet fully readable. */}
+          {(() => {
+            const scored = readings.map((r) => ({ r, c: coverage(r, known) }));
+            const best = scored.find((x) => x.c.pct < 100);
+            return scored.slice(0, readingLimit).map(({ r, c }) => (
+              <button key={r.id} className={`reading-row ${r === best?.r ? "is-start" : ""}`} onClick={() => onReading(r.id)}>
+                <span className="reading-title">
+                  {/* The title set in metal type, as on Listen's galley (FR-019). */}
+                  <GalleyFace text={r.titleZh} />
+                  <span className="sr-only" lang="zh-CN">{r.titleZh}</span>
                 </span>
                 <span className="reading-body">
+                  {r === best?.r && <span className="reading-start">Start here</span>}
                   <strong>{r.title}</strong>
                   <span>{r.blurb}</span>
                 </span>
@@ -389,15 +440,21 @@ export function ReadHome({
                     <i style={{ transform: `scaleX(${c.pct / 100})` }} />
                   </span>
                   <span>
-                    {c.known} of {c.total} characters recognised
+                    {c.known} of {c.total} characters you can read
                   </span>
                 </span>
               </button>
-            );
-          })}
+            ));
+          })()}
+          {readings.length > readingLimit && (
+            <div className="word-list-more">
+              <p className="small muted" role="status">Showing {readingLimit} of {readings.length} readings.</p>
+              <button className="button secondary" onClick={() => setReadingLimit((n) => n + 24)}>Show 24 more</button>
+            </div>
+          )}
           <p className="small">
             Characters you haven’t studied are glossed when you tap them. Coverage
-            counts only characters you have recognised without help.
+            counts only characters you have read without help.
           </p>
         </div>
       )}
@@ -409,27 +466,34 @@ export function ReadHome({
               <button
                 key={c.id}
                 className={`wall-cell s-${status[c.hanzi]} ${open === c.hanzi ? "is-open" : ""}`}
-                onClick={() => { setOpen(c.hanzi); speech.speak(characterSpeech(c.hanzi)); }}
-                aria-label={`${c.hanzi}, ${c.meaning}, ${status[c.hanzi]}`}
+                onClick={(ev) => { lastCell.current = ev.currentTarget; rememberFlight(ev.currentTarget); setOpen(c.hanzi); speech.speak(characterSpeech(c.hanzi)); }}
+                aria-label={`${c.hanzi}, ${c.meaning}, ${STATUS_WORD[status[c.hanzi] ?? "new"]}`}
               >
                 {c.hanzi}
               </button>
             ))}
           </div>
           <div className="wall-legend small">
-            <span className="s-new">Not met</span>
-            <span className="s-met">Met</span>
-            <span className="s-recognised">Recognised</span>
-            <span className="s-secure">Secure</span>
+            {(["new", "met", "recognised", "secure"] as const).map((k) => (
+              <span key={k} className={`s-${k}`}>{STATUS_WORD[k]}</span>
+            ))}
           </div>
-          {open && (
-            <CharacterSheet
-              entry={charByHanzi[open]}
-              profile={profile}
-              onClose={() => setOpen(null)}
-            />
-          )}
         </div>
+      )}
+      {open && (
+        <CharacterSheet
+          entry={charByHanzi[open]}
+          profile={profile}
+          onClose={() => {
+            setOpen(null);
+            // The drawer may have re-rendered while the sheet was open: find the picked block again by its character.
+            const picked = open;
+            requestAnimationFrame(() => {
+              const el = lastCell.current?.isConnected ? lastCell.current : document.querySelector<HTMLElement>(`[data-type-char="${picked}"].type-pick, .wall-cell.is-open`);
+              el?.focus();
+            });
+          }}
+        />
       )}
     </div>
   );
@@ -450,6 +514,8 @@ export function CharacterSheet({
   useEffect(() => {
     setTrace(false);
     ref.current?.focus();
+    // v3: the chosen block lifts from the case into the proof card (pointer only; keyboard and reduced motion land at once).
+    return playFlight(ref.current?.querySelector<HTMLElement>(".hanzi-stage") ?? null) ?? undefined;
   }, [entry.id]);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();

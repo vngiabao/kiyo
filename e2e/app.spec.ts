@@ -34,7 +34,10 @@ async function go(page: Page, label: string) {
     .locator(".tabbar")
     .getByRole("button", { name: label, exact: true });
   if (await tab.isVisible()) return tab.click();
-  await page.locator(".tabbar").getByRole("button", { name: "More" }).click();
+  // Desktop (v3 nav option 1): the masthead's More opens the same study desk.
+  const desk = page.locator(".desktop-more");
+  if (await desk.isVisible()) await desk.click();
+  else await page.locator(".tabbar").getByRole("button", { name: "More" }).click();
   await page
     .getByRole("dialog", { name: "Your study desk" })
     .getByRole("button", { name: label, exact: true })
@@ -97,6 +100,10 @@ for (const width of [1440, 768, 375, 320]) {
     const desk = page.getByRole("dialog", { name: "Your study desk" });
     await expect(desk).toBeVisible();
     if (width === 1440) {
+      // The desk opens with a 280ms drawer move; check contrast once it has settled, not mid-fade.
+      await expect
+        .poll(() => page.evaluate(() => { const d = document.querySelector(".study-menu")!; const cs = getComputedStyle(d); return `${cs.opacity}|${cs.clipPath}|${cs.transform}`; }))
+        .toBe("1|none|none");
       expect((await new AxeBuilder({ page }).include(".study-menu").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
     }
     await page.keyboard.press("Escape");
@@ -235,7 +242,7 @@ test("onboarding, fallback, answer persistence, resume, search and backup", asyn
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export learning record" }).click();
-  expect((await download).suggestedFilename()).toContain("tingjian-backup");
+  expect((await download).suggestedFilename()).toContain("kiyo-backup");
   expect(errors).toEqual([]);
 });
 test("guided conversation completes and records practice without speech scoring", async ({

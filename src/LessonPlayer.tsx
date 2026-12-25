@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeft, Check, Eye, X } from "@phosphor-icons/react";
 import {
   lessonById,
@@ -22,13 +23,15 @@ import {
 import { CharacterAnatomy, HanziStage } from "./Characters";
 import type { Exercise, Profile } from "./types";
 import { normalize } from "./learning";
-import { Mascot, MoSays, type MascotState, type MoLine } from "./Mascot";
+import { Mascot, MoSays, moLines, type MascotState, type MoLine } from "./Mascot";
 import { levelOf, streakOf } from "./progression";
 import { TaskView, type TaskAnswer } from "./TaskView";
 import { nextReaction, type ReactionKind } from "./sayo-reactions";
-import { burst, gsap, quiet, reducedMotion, rise, useGSAP } from "./motion";
+import { burst, E, gsap, playFlight, quiet, reducedMotion, rise, startedByKey, useGSAP } from "./motion";
 import { sfx } from "./sfx";
 import { answerFeedback } from "./answer-voice";
+import { StrokeGlyph } from "./StrokeGlyph";
+import { characters } from "./hanzi";
 
 const quizKinds = [
   "choice",
@@ -52,6 +55,8 @@ export default function LessonPlayer({
   onExit: () => void;
   mode?: "lesson" | "listening" | "assessment";
 }) {
+  // The print's recap counts only attempts saved during this sitting.
+  const startedAt = useRef(Date.now());
   const lesson = lessonById[lessonId] ?? lessons[0];
   const [completionLine] = useState(() => nextReaction("done"));
   const steps = useMemo(
@@ -240,6 +245,7 @@ export default function LessonPlayer({
               <Check size={30} weight="bold" />
             </div>
           )}
+          <PrintRecap since={startedAt.current} />
           <h1>
             {isRead
               ? "Eight more characters you can read."
@@ -450,26 +456,67 @@ export function ExerciseView({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // Below 1280px Sayo sits in the flow after the task; bring her reaction into view.
+  // v3: the verdict prints on the proof; bring Continue into view at every size (a miss can push it below the fold).
   useEffect(() => {
-    if (!submitted || e.kind === "meet" || window.innerWidth >= 1280) return;
+    if (!submitted || e.kind === "meet") return;
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     // Wait for the verdict bar to grow and report its height, or the page can't scroll far enough yet.
-    const timer = setTimeout(
-      () =>
-        moRef.current?.scrollIntoView({
-          block: "nearest",
-          behavior: reduce ? "auto" : "smooth",
-        }),
-      120,
-    );
-    return () => clearTimeout(timer);
+    const bring = () =>
+      footerRef.current?.scrollIntoView({
+        block: "nearest",
+        behavior: reduce ? "auto" : "smooth",
+      });
+    const t1 = setTimeout(() => {
+      bring();
+      // A keyboard check hands focus to Continue, so Enter carries on.
+      if (startedByKey())
+        footerRef.current
+          ?.querySelector<HTMLButtonElement>(".button:not(:disabled)")
+          ?.focus({ preventScroll: true });
+    }, 120);
+    const t2 = setTimeout(bring, 420);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, [submitted, e.kind]);
+  // A new character's footer pins to the window's foot; it gets its paper fade only while something scrolls under it.
+  useEffect(() => {
+    const el = footerRef.current;
+    if (!el || e.kind !== "meet" || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.intersectionRatio < 1) el.dataset.stuck = "";
+        else delete el.dataset.stuck;
+      },
+      { threshold: [1], rootMargin: "0px 0px -1px 0px" },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      delete el.dataset.stuck;
+    };
+  }, [e.kind, e.id]);
   const exRef = useRef<HTMLElement>(null);
+  // v3: the first step catches the block flying in from Today; every later step dims in and rises (never empty).
+  useGSAP(
+    () => {
+      const root = exRef.current;
+      // Every step opens at the top, so the prompt is never hidden under the header (v3, short screens).
+      if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "auto" });
+      if (!root || reducedMotion()) return;
+      const prompt = root.querySelector<HTMLElement>(".exercise-stage :is(.hanzi-grid, .big-glyph, .count-dots)");
+      const undo = playFlight(prompt);
+      if (undo) return undo;
+      if (startedByKey()) return; // keyboard-started steps arrive at once
+      gsap.fromTo(root, { opacity: 0.35, y: 6 }, { opacity: 1, y: 0, duration: 0.18, ease: E, clearProps: "transform,opacity" });
+    },
+    { dependencies: [], scope: exRef },
+  );
   // The answer reacts physically: a right one springs, a wrong one shakes its head.
-  // Both finish inside 0.35 s; the lesson bar glows forward on a right answer.
+  // Both finish inside 0.26 s; the lesson bar gives one 0.2 s glow on a right answer.
   useGSAP(
     () => {
       if (!submitted || result === null || reducedMotion()) return;
@@ -479,11 +526,11 @@ export function ExerciseView({
       // Keyframed tweens can leave a zero transform behind; clear it once they finish.
       const settle = () => gsap.set(targets, { clearProps: "transform,transition" });
       if (result) {
-        gsap.to(quiet(targets), { keyframes: { scale: [1, picked.length ? 1.06 : 1.015, 0.985, 1] }, duration: 0.34, ease: "power2.out", onComplete: settle });
+        gsap.to(quiet(targets), { keyframes: { scale: [1, picked.length ? 1.06 : 1.015, 0.985, 1] }, duration: 0.24, ease: "power2.out", onComplete: settle });
         const fill = document.querySelector<HTMLElement>(".lesson-progress > div");
-        if (fill) gsap.fromTo(fill, { boxShadow: "0 0 0 rgb(114 217 185 / 0)" }, { boxShadow: "0 0 14px rgb(114 217 185 / 0.9)", duration: 0.25, yoyo: true, repeat: 1, clearProps: "boxShadow" });
+        if (fill) { const g = getComputedStyle(document.documentElement).getPropertyValue("--p-glow-rgb").trim() || "114 217 185"; gsap.fromTo(fill, { boxShadow: `0 0 0 rgb(${g} / 0)` }, { boxShadow: `0 0 14px rgb(${g} / 0.9)`, duration: 0.2, ease: "power2.out", clearProps: "boxShadow" }); }
       } else {
-        gsap.to(quiet(targets), { keyframes: { x: [0, -8, 7, -5, 3, 0] }, duration: 0.34, ease: "none", onComplete: settle });
+        gsap.to(quiet(targets), { keyframes: { x: [0, -8, 7, -5, 3, 0] }, duration: 0.26, ease: "none", onComplete: settle });
       }
     },
     { dependencies: [submitted, result], scope: exRef },
@@ -532,7 +579,14 @@ export function ExerciseView({
                 if (!submitted) setRevealed(true);
               }}
             >
-              {p.hanzi}
+              {[...p.hanzi].length === 1 ? (
+                <>
+                  <span className="sr-only">{p.hanzi}</span>
+                  <StrokeGlyph char={p.hanzi} className="glyph-strokes" />
+                </>
+              ) : (
+                p.hanzi
+              )}
             </Speakable>
             {revealed && <Pinyin text={p.pinyin} className="glyph-pinyin" />}
           </div>
@@ -731,7 +785,15 @@ export function ExerciseView({
                 <span className="choice-key" aria-hidden>
                   {i + 1}
                 </span>
-                <span className="choice-text">{choice}</span>
+                {/* v3: a single character is set as type from its strokes; the text stays for screen readers. */}
+                {[...choice].length === 1 && /\p{Script=Han}/u.test(choice) ? (
+                  <>
+                    <span className="choice-text sr-only">{choice}</span>
+                    <StrokeGlyph char={choice} />
+                  </>
+                ) : (
+                  <span className="choice-text">{choice}</span>
+                )}
                 {submitted && choice === e.correct && (
                   <Check size={18} weight="bold" className="choice-mark" />
                 )}
@@ -826,11 +888,13 @@ export function ExerciseView({
         className={`lesson-mo ${submitted && e.kind !== "meet" ? "is-reacting" : ""}`}
       >
         {submitted && e.kind !== "meet" ? (
-          <MoSays autoSpeak collapsible side="top" size={132} {...feedback!} />
+          <MoSays autoSpeak collapsible side="top" size={250} {...feedback!} />
         ) : (
-          <Mascot
-            size={132}
-            still
+          /* v3: her line sits above her on every step (recorded; tap to hear), not only after a verdict. */
+          <MoSays
+            say={e.kind === "meet" || e.kind === "glyph" ? moLines.look : moLines.think}
+            size={250}
+            side="top"
             follow
             state={
               error
@@ -895,6 +959,7 @@ export function ExerciseView({
                     />
                   </span>
                 ) : null}
+                {result === false && isChoice && <MissCompare picked={answer} correct={e.correct} asked={p.hanzi} voiceURI={profile.voiceURI} />}
                 <span className="verdict-evidence">
                   {result === false
                     ? "Goes back into review soon."
@@ -910,17 +975,13 @@ export function ExerciseView({
             </>
           ) : (
             <span className="footer-hint">
-              {needsAudio
-                ? "Play the audio first · Space"
-                : isChoice
-                  ? "1–4 to choose · Enter to check"
-                  : listeningTask && !heard && !revealed
-                    ? "Play the audio first · Space"
-                    : isTask
-                      ? "Enter to check"
-                      : e.kind === "meet"
-                        ? "Enter to continue"
-                        : ""}
+              {needsAudio || (!isChoice && listeningTask && !heard && !revealed) ? (
+                <>Play the audio first<span className="key-hint"> · Space</span></>
+              ) : (
+                <span className="key-hint">
+                  {isChoice ? "1–4 to choose · Enter to check" : isTask ? "Enter to check" : e.kind === "meet" ? "Enter to continue" : ""}
+                </span>
+              )}
             </span>
           )}
         </div>
@@ -1122,6 +1183,84 @@ function GrammarCard({
         </div>
       )}
       {g.contrastWith && <p className="small">Compare: {g.contrastWith}</p>}
+    </div>
+  );
+}
+
+/** v3 miss comparison: the learner's pick beside the answer, set as equal type blocks (DESIGN.md, Components). */
+function MissCompare({ picked, correct, asked, voiceURI }: { picked: string; correct?: string; asked: string; voiceURI?: string }) {
+  const han = (t?: string) => !!t && [...t].length === 1 && /\p{Script=Han}/u.test(t);
+  const toChar = (t?: string) => (han(t) ? t : characters.find((c) => c.meaning.toLowerCase() === (t ?? "").toLowerCase())?.hanzi);
+  const mine = toChar(picked), right = han(correct) ? correct : han(asked) ? asked : toChar(correct);
+  if (!mine || !right || mine === right) return null;
+  const card = (c: string, label: string, hue = false) => {
+    const d = charByHanzi[c];
+    return (
+      <figure>
+        <span className={`type-block${hue ? " hue" : ""}`} aria-hidden="true"><StrokeGlyph char={c} /></span>
+        <figcaption>
+          <b>{label}</b>
+          <span lang="zh-CN">{c}</span> {d && <Pinyin text={d.pinyin} className="py" />}{d ? ` · ${d.meaning}` : ""}
+        </figcaption>
+      </figure>
+    );
+  };
+  const dm = charByHanzi[mine], dr = charByHanzi[right];
+  return (
+    <>
+    {dm && dr && (
+      <span className="press-why">
+        You chose <span lang="zh-CN">{mine}</span>, {dm.meaning}. This one is <span lang="zh-CN">{right}</span>, {dr.meaning}
+        {(() => {
+          // The answer's own picture (a whole character's gloss), else the first sentence of its note.
+          const h = characters.find((c) => c.hanzi === right);
+          const why = h && h.parts.length === 1 && h.parts[0].gloss ? h.parts[0].gloss : dr.usage?.split(/(?<=\.)\s/)[0]?.replace(/\.$/, "");
+          return why ? `: ${why.charAt(0).toLowerCase()}${why.slice(1)}.` : ".";
+        })()}{" "}
+        <AudioButton text={dr.audio.text} voiceURI={voiceURI} />
+      </span>
+    )}
+    <span className="press-compare" aria-label="Your choice beside the answer">
+      {card(mine, "Your choice")}
+      {card(right, "The answer", true)}
+    </span>
+    </>
+  );
+}
+
+/** v3 print recap: what this sitting proved, from saved attempts only, and when a miss comes back (the scheduler's time). */
+function PrintRecap({ since }: { since: number }) {
+  const rows = useLiveQuery(() => db.attempts.where("at").aboveOrEqual(since).toArray(), [since]) ?? [];
+  const missedIds = [...new Set(rows.filter((r) => r.correct === false).map((r) => r.phraseId))];
+  const back = useLiveQuery(async () => (missedIds.length ? (await db.memories.where("phraseId").anyOf(missedIds).toArray()) : []), [missedIds.join("|")]) ?? [];
+  if (!rows.length) return null;
+  const unaided = rows.filter((r) => r.correct === true && r.support === "none").length;
+  const helped = rows.filter((r) => r.correct === true && r.support !== "none").length;
+  const missed = rows.filter((r) => r.correct === false).length;
+  const label = (id: string) => phraseById[id]?.hanzi ?? (id.startsWith("c:") ? id.slice(2) : id);
+  const when = (t: number) => {
+    const m = Math.round((t - Date.now()) / 60000);
+    if (m <= 1) return "now";
+    if (m < 60) return `in ${m} minutes`;
+    const h = Math.round(m / 60);
+    if (h < 20) return `in ${h} ${h === 1 ? "hour" : "hours"}`;
+    const d = Math.round(h / 24);
+    return d <= 1 ? "tomorrow" : `in ${d} days`;
+  };
+  const soonest = back.length ? Math.min(...back.map((m) => m.due)) : 0;
+  return (
+    <div className="print-recap">
+      <span className="press-seal" aria-hidden="true" lang="zh-CN">清</span>
+      <ol className="press-recap" aria-label="What this lesson proved">
+        <li><b className="tabular">{unaided}</b> right without help</li>
+        <li><b className="tabular">{helped}</b> right with help</li>
+        <li><b className="tabular">{missed}</b> missed</li>
+      </ol>
+      {missedIds.length > 0 && (
+        <p className="print-back">
+          <span lang="zh-CN">{missedIds.slice(0, 6).map(label).join(" ")}</span> {soonest ? `comes back ${when(soonest)}.` : "comes back in review."}
+        </p>
+      )}
     </div>
   );
 }

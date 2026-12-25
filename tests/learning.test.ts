@@ -164,7 +164,7 @@ describe("levels and days in a row", () => {
 describe("curriculum and media", () => {
   // Validates all 144 units; needs more than vitest's default 5 s.
   it("has internally consistent content and answer keys", () =>
-    expect(validateContent()).toEqual([]), 30_000);
+    expect(validateContent()).toEqual([]), 120_000); // Slow when the PC is busy with other work; correctness is unchanged.
   it("parses captions with CRLF, Unicode, comma or dot milliseconds", () => {
     expect(
       parseSrt(

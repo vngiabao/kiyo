@@ -1,0 +1,320 @@
+/* Listen only. The type and its label sit shoulder to shoulder in one cut of walnut. */
+.press-page .cabinet.is-single {
+  --sort: clamp(72px, calc(66 * var(--u)), 84px);
+  --reading: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.press-page .cabinet.is-single .drawer-body {
+  container: galley / inline-size;
+}
+
+.press-page .cabinet.is-single .slips {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px 20px;
+  margin: 0;
+  reading-flow: grid-rows;
+}
+
+@container galley (min-width: 860px) {
+  .press-page .cabinet.is-single .slips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container galley (min-width: 1340px) {
+  .press-page .cabinet.is-single .slips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.press-page .cabinet.is-single .slip-row {
+  min-width: 0;
+  align-content: start;
+}
+
+.press-page .cabinet.is-single .slip-row.is-next {
+  order: -1;
+}
+
+.press-page .cabinet.is-single .slip-row.is-next:has(.hear-first) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  grid-column: 1 / -1;
+}
+
+/* A button follows its type. Only the last slug carries the lesson title and measure. */
+.press-page .cabinet.is-single .slip-row .stone.slip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 5px;
+  width: max-content;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 8px 8px 14px;
+  background: var(--p-well);
+  box-shadow: inset 0 5px 10px color-mix(in srgb, var(--p-shadow) 68%, transparent),
+    0 1px 0 var(--p-walnut-2);
+  border: 0;
+  border-radius: 6px;
+  transform: none;
+  transition: none;
+}
+
+.press-page .cabinet.is-single .slip .stone-face {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  color: var(--p-stock);
+  white-space: normal;
+}
+
+.press-page .cabinet.is-single :is(.galley-face, .galley-run) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.press-page .cabinet.is-single .galley-run { gap: inherit; }
+
+.press-page .cabinet.is-single .slip-row .slip:has(.is-long) { max-width: min(100%, 780px); }
+
+.press-page .cabinet.is-single .galley-face.is-long {
+  --sort: 48px;
+}
+
+.press-page .cabinet.is-single .galley-sort {
+  display: inline-flex;
+  align-items: end;
+}
+
+.press-page .cabinet.is-single .galley-sort .type-block {
+  width: var(--sort);
+  height: var(--sort);
+}
+
+.press-page .cabinet.is-single .galley-sort .stroke-glyph {
+  display: block;
+  width: 86%;
+  height: 86%;
+  fill: currentColor;
+}
+
+.press-page .cabinet.is-single .galley-sort .stroke-glyph.is-text {
+  width: auto;
+  height: auto;
+  font: 600 calc(.75 * var(--sort)) / 1 var(--p-han);
+}
+
+.press-page .cabinet.is-single .galley-stop {
+  font: 600 calc(.44 * var(--sort)) / 1 var(--p-han);
+}
+
+.press-page .cabinet.is-single .slip .stone-label {
+  flex: 1 1 156px;
+  min-width: min(100%, 156px);
+  min-height: var(--sort);
+  align-content: center;
+  padding: 7px 16px 10px;
+  border-radius: 3px;
+  background: linear-gradient(160deg, var(--p-slug-face) 50%, var(--p-slug-face-2));
+  box-shadow: inset 0 1px 0 var(--p-highlight), inset 0 -3px 0 var(--p-slug-shoulder),
+    0 5px 0 var(--p-slug-side);
+  overflow-wrap: anywhere;
+}
+
+.press-page .cabinet.is-single .slip .stone-label strong {
+  font: 700 var(--reading) / 1.25 var(--p-latin);
+  text-wrap: balance;
+}
+
+.press-page .cabinet.is-single .slip .stone-label > span {
+  font: 400 16px / 1.3 var(--p-latin);
+}
+
+.press-page .cabinet.is-single .slip .stone-label .pinyin,
+.press-page .cabinet.is-single .hear-reading .pinyin {
+  font: 600 var(--reading) / 1.25 var(--p-py);
+  letter-spacing: 0;
+  color: var(--p-sound);
+}
+
+/* The older slip rule sets every span in Besley, including individual syllables. */
+.press-page .cabinet.is-single .slip .stone-label .pinyin span {
+  font: inherit;
+  color: inherit;
+}
+
+.press-page .cabinet.is-single:where([data-tones="on"] *) .slip-row:not(.is-next) .pinyin .t1 { color: var(--p-tone-1); }
+.press-page .cabinet.is-single:where([data-tones="on"] *) .slip-row:not(.is-next) .pinyin .t2 { color: var(--p-tone-2); }
+.press-page .cabinet.is-single:where([data-tones="on"] *) .slip-row:not(.is-next) .pinyin .t3 { color: var(--p-tone-3); }
+.press-page .cabinet.is-single:where([data-tones="on"] *) .slip-row:not(.is-next) .pinyin .t4 { color: var(--p-tone-4); }
+.press-page .cabinet.is-single:where([data-tones="on"] *) .slip-row:not(.is-next) .pinyin .t5 { color: var(--p-tone-5); }
+
+.press-page .cabinet.is-single .is-done .slip .stone-label { padding-right: 48px; }
+.press-page .cabinet.is-single .slip .stone-check {
+  position: absolute;
+  right: 18px;
+  bottom: 26px;
+  width: 26px;
+  height: 26px;
+}
+
+/* The raised sorts and the title slug share the same lift, including their side bands. */
+.press-page .cabinet.is-single .is-next .slip .type-block {
+  color: var(--p-hue);
+  background: linear-gradient(160deg, var(--p-hue-soft), var(--p-hue-face-2));
+  box-shadow: inset 0 1px 0 var(--p-highlight), inset 0 -3px 0 var(--p-hue-shoulder),
+    0 8px 0 var(--p-hue-side), 0 13px 12px -6px var(--p-shadow);
+}
+
+.press-page .cabinet.is-single .is-next .slip .stone-label {
+  background: var(--p-hue);
+  box-shadow: inset 0 1px 0 var(--p-hue-shoulder), inset 0 -3px 0 var(--p-hue-edge),
+    0 8px 0 var(--p-hue-side), 0 13px 12px -6px var(--p-shadow);
+}
+
+.press-page .cabinet.is-single .is-next .slip :is(.stone-face, .stone-label) {
+  translate: 0 -5px;
+}
+
+.press-page .cabinet.is-single .is-next .slip .stone-label :is(strong, span, .pinyin) {
+  color: var(--p-on-hue);
+}
+
+/* The source itself goes blank. Replay and Cover never leave the answer beside the proof. */
+.press-page .cabinet.is-single .slip-row:has(.hear-first.is-covered) .slip :is(.stroke-glyph, .galley-stop, .pinyin span) {
+  visibility: hidden;
+}
+
+.press-page .cabinet.is-single .slip-row:has(.hear-first.is-covered) .slip .stone-label .pinyin {
+  color: transparent;
+  background: var(--p-hue-edge);
+  border-radius: 3px;
+}
+
+/* A proof pulled from the raised line. Its print has no metal, shoulder or well. */
+.press-page .cabinet.is-single .hear-first {
+  flex: 1 1 340px;
+  max-width: 680px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  box-shadow: inset 0 1px 0 var(--p-highlight), 0 10px 14px -8px var(--p-shadow);
+}
+
+.press-page .cabinet.is-single .hear-actions {
+  justify-content: start;
+}
+
+.press-page .cabinet.is-single .hear-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font: 600 16px / 1.25 var(--p-latin);
+  color: var(--p-hue-edge);
+  background: transparent;
+  border: 1.5px solid var(--p-hue);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.press-page .cabinet.is-single .hear-actions button:focus-visible {
+  outline-color: var(--p-ink);
+}
+
+.press-page .cabinet.is-single .hear-first .hear-print {
+  flex: 1 1 170px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-width: 0;
+  font: 400 var(--reading) / 1.4 var(--p-latin);
+  overflow-wrap: anywhere;
+}
+
+.press-page .cabinet.is-single .hear-first .galley-face.is-impression {
+  --sort: 56px;
+  color: var(--p-ink);
+  gap: 2px;
+}
+
+.press-page .cabinet.is-single .galley-mark {
+  display: grid;
+  place-items: center;
+  width: var(--sort);
+  height: var(--sort);
+}
+
+.press-page .cabinet.is-single .hear-reading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.press-page .cabinet.is-single .hear-first .inline-error {
+  flex-basis: 100%;
+  margin: 0;
+  font: 400 16px / 1.4 var(--p-latin);
+  color: var(--p-miss-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .press-page .cabinet.is-single .slip:hover .stone-label strong { text-decoration: underline; text-underline-offset: 3px; }
+  .press-page .cabinet.is-single .hear-actions button:hover { background: var(--p-hue-soft); }
+}
+
+.press-page .cabinet.is-single .stone.slip:active .stone-label strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.press-page .cabinet.is-single .hear-actions button:active {
+  background: var(--p-hue-face-2);
+}
+
+@media (max-width: 899px) {
+  .press-page .cabinet.is-single {
+    --reading: 18px;
+    --sort: 54px;
+    padding: 12px;
+  }
+  .press-page .cabinet.is-single .drawer-subtitle { font-size: var(--reading); }
+}
+
+@container galley (max-width: 580px) {
+  .press-page .cabinet.is-single .slip-row.is-next:has(.hear-first) { gap: 8px; }
+  .press-page .cabinet.is-single .slip-row .stone.slip { width: 100%; }
+  .press-page .cabinet.is-single .slip .stone-label { flex-basis: 140px; min-width: min(100%, 140px); padding-inline: 10px; }
+  .press-page .cabinet.is-single .is-done .slip .stone-label { padding-right: 42px; }
+  .press-page .cabinet.is-single .galley-face.is-long { --sort: 40px; }
+  .press-page .cabinet.is-single .hear-first { padding: 8px 10px; }
+  .press-page .cabinet.is-single .hear-first:not(.is-shown) .hear-print { display: none; }
+  .press-page .cabinet.is-single .hear-first:not(.is-shown) { flex: none; max-width: 100%; }
+  .press-page .cabinet.is-single .hear-first .galley-face.is-impression { --sort: 44px; }
+  .press-page .cabinet.is-single .hear-first.is-shown .hear-print { flex-basis: 100%; }
+  .press-page .cabinet.is-single .hear-actions button { padding-inline: 8px; }
+}
+
+/* Claude, after design review round 3: frames fill their cells (shared edges, equal heights per row); runs of three or
+   more sorts set smaller so the label always sits beside them; the raised line spans the galley. */
+.press-page .cabinet.is-single .slip-row { align-content: stretch; }
+.press-page .cabinet.is-single .slip-row > .slip { width: 100%; height: 100%; }
+.press-page .cabinet.is-single .slip-row.is-next { grid-column: 1 / -1; }
+.press-page .cabinet.is-single .slip:has(.galley-sort:nth-child(3)) { --sort: 56px; }
+.press-page .cabinet.is-single .slip:has(.galley-sort:nth-child(5)) { --sort: 46px; }
+.press-page .cabinet.is-single .slip .stone-label { min-width: 0; }
+/* Each well fills its cell (equal edges and heights in a row); the label takes the rest of the line. */
+.press-page .cabinet.is-single .slip-row:not(.is-next) .stone.slip { width: 100%; height: 100%; }
+.press-page .cabinet.is-single .slip-row .stone.slip > .stone-label { flex: 1 1 180px; }

@@ -7,7 +7,7 @@ import type { CompiledGrammar, CompiledScenario, PackPragmatics } from "./packs"
 export { characters, readingLessons, charByHanzi } from "./hanzi";
 export const provenance: Provenance = {
   status: "AI-assisted draft",
-  author: "Tingjian original seed",
+  author: "Kiyo original seed",
   reviewer: null,
   version: 1,
   sources: [],

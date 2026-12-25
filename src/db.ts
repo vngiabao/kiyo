@@ -138,7 +138,7 @@ export async function exportRecord() {
 }
 export async function importRecord(raw: unknown) {
   if (!raw || typeof raw !== "object")
-    throw new Error("This file is not a Tingjian backup.");
+    throw new Error("This file is not a Kiyo backup.");
   const r = raw as Record<string, unknown>;
   if (r.schemaVersion !== 1)
     throw new Error("This backup version is not supported.");

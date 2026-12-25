@@ -69,7 +69,7 @@ export function dailyPlan(
     : "Start with sound and a little context";
   const listenLabel = needsListening ? "Hear it without the text" : "Listen for meaning";
   const reviewItem: PlanItem[] = due
-    ? [{ label: "Bring it back", detail: `${due} memories ready to revisit`, minutes: review, route: "review" }]
+    ? [{ label: "Bring it back", detail: `${due} ${due === 1 ? "memory" : "memories"} ready to revisit`, minutes: review, route: "review" }]
     : [];
   if (path !== "sound") {
     const rest = minutes - review;

@@ -24,6 +24,7 @@ import {
   standards,
   packUnits,
   packLessons,
+  exercisesFor,
 } from "./content";
 import { readings, characterSpeech } from "./hanzi";
 import {
@@ -41,12 +42,16 @@ import {
   Reader,
   coverage,
   knownSet,
+  STATUS_WORD,
   useCharacterStatus,
 } from "./Characters";
 import { mandarinVoices } from "./audio";
 import { answerFeedback } from "./answer-voice";
 import { SealBook } from "./SealBook";
+import { StudyDesk } from "./StudyDesk";
 import { ReminderSettings, SayoNote } from "./SayoNote";
+import { TypeCase } from "./TypeCase";
+import { StrokeGlyph } from "./StrokeGlyph";
 import { signInAgain, useSignInExpired } from "./session";
 import "./retention.css";
 import { loadAudioCatalog } from "./audio-catalog";
@@ -71,7 +76,10 @@ import { SyncConsent, SyncPanel, useSyncStatus } from "./SyncPanel";
 import { BrandSignature, brand } from "./brand";
 import { Mascot, MascotGallery, MoSays, moLines } from "./Mascot";
 import { levelOf, streakOf } from "./progression";
-import { burst, gsap, quiet, rise, useGSAP } from "./motion";
+import { HearFirst } from "./HearFirst";
+import { GalleyFace } from "./GalleyFace";
+import { flushSync } from "react-dom";
+import { gsap, quiet, reducedMotion, rise, startedByKey, useGSAP, rememberFlight } from "./motion";
 const Conversation = lazy(() => import("./Conversation"));
 const MediaLab = lazy(() => import("./MediaLab"));
 const Practice = lazy(() => import("./Practice"));
@@ -81,6 +89,8 @@ const Review = lazy(() =>
   import("./Practice").then((m) => ({ default: m.Review })),
 );
 
+/** The rooms the study desk opens, each set on one paper proof (group 3, FR-016..018). */
+const ROOMS: string[] = ["library", "practice", "media", "hsk", "progress", "dictionary", "settings", "review"];
 type Route =
   | "today"
   | "library"
@@ -124,19 +134,23 @@ function routeFromHash(): Route {
 
 /** Days in a row, always in view. It never blocks or punishes; it only counts. */
 function StreakChip({ profile, onOpen }: { profile: Profile; onOpen: () => void }) {
-  const sessions = useLiveQuery(() => db.sessions.toArray()) ?? [];
-  const attempts = useLiveQuery(() => db.attempts.toArray()) ?? [];
+  const sessionsQ = useLiveQuery(() => db.sessions.toArray());
+  const attemptsQ = useLiveQuery(() => db.attempts.toArray());
+  const loaded = sessionsQ !== undefined && attemptsQ !== undefined;
+  const sessions = sessionsQ ?? [];
+  const attempts = attemptsQ ?? [];
   const { days, studiedToday } = streakOf(sessions, attempts);
   const chip = useRef<HTMLButtonElement>(null);
   const wasLit = useRef<boolean | null>(null);
   // Lights up once a day, the moment today first counts.
   useGSAP(
     () => {
+      // Judge only once both queries have loaded, or every page load looks like "first light".
+      if (!loaded) return;
       const lit = studiedToday && days > 0;
       const first = wasLit.current === false && lit;
       wasLit.current = lit;
       if (!first || !chip.current) return;
-      burst(chip.current, 10);
       quiet(chip.current);
       gsap.fromTo(chip.current.querySelector("svg"),
         { scale: 0.4, rotation: -20 },
@@ -188,12 +202,15 @@ export default function App() {
     });
     return () => { stopDirector(); stopInteractions(); };
   }, []);
-  // Seals stamp characters the learner has actually met in finished reading lessons.
+  // Seals stamp characters the learner has actually met: any character seen in a lesson, plus finished lessons.
   const finishedIds = useLiveQuery(() => db.sessions.toArray().then((s) => s.map((x) => x.lessonId).join("|")), [], "");
+  const metStatus = useCharacterStatus();
+  const metKey = Object.keys(metStatus).filter((c) => metStatus[c] !== "new").join("");
   useEffect(() => {
     const done = new Set(finishedIds.split("|"));
-    setKnownCharacters(readingLessons.filter((l) => done.has(l.id)).flatMap((l) => l.phrases.map((p) => p.slice(2))));
-  }, [finishedIds]);
+    const met = new Set([...Array.from(metKey), ...readingLessons.filter((l) => done.has(l.id)).flatMap((l) => l.phrases.map((p) => p.slice(2)))]);
+    setKnownCharacters([...met]);
+  }, [finishedIds, metKey]);
   // One listener for every answer surface: choices, word banks, match cards, exam options.
   // A Chinese answer tagged data-say is read by Sayo (her recorded clip only); anything else pops.
   useEffect(() => {
@@ -215,10 +232,16 @@ export default function App() {
     ),
     [reading, setReading] = useState<string | null>(null),
     [more, setMore] = useState(false),
+    [progressSection, setProgressSection] = useState("Capabilities"),
     [online, setOnline] = useState(navigator.onLine),
     signInExpired = useSignInExpired(),
     [storageError, setStorageError] = useState("");
-  const menu = useRef<HTMLDialogElement>(null);
+  // Review's due count, shown on its tag in the study desk (same rule as Review's own queue).
+  const dueCount =
+    useLiveQuery(
+      () => db.memories.filter((m) => m.due <= Date.now() && !["conversation", "speaking", "recall", "media"].includes(m.modality)).count(),
+      [],
+    ) ?? 0;
   const moreTrigger = useRef<HTMLButtonElement | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   // Each page arrives the same way: its heading rises in, then the first sections.
@@ -251,13 +274,6 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.route = route;
   }, [route]);
-  useEffect(() => {
-    if (more && menu.current && !menu.current.open) menu.current.showModal();
-    if (!more && menu.current?.open) {
-      menu.current.close();
-      moreTrigger.current?.focus();
-    }
-  }, [more]);
   useEffect(() => {
     const sync = () => {
       if (location.hash === "#main") return;
@@ -293,11 +309,18 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [route, lesson, reading]);
   const navigate = (r: Route) => {
-    setLesson(null);
-    setReading(null);
-    setMore(false);
-    setRoute(r);
-    location.hash = r === "mascot" ? "companion" : r === "learn" ? "listen" : r;
+    const go = () => {
+      setLesson(null);
+      setReading(null);
+      setMore(false);
+      setRoute(r);
+      location.hash = r === "mascot" ? "companion" : r === "learn" ? "listen" : r;
+    };
+    // v3: sister pages swap like proofs on the bench (a View Transition, pointer-started only;
+    // keyboard and reduced motion change at once).
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (doc.startViewTransition && !reducedMotion() && !startedByKey() && r !== route) doc.startViewTransition(() => flushSync(go));
+    else go();
   };
   const openLesson = (id: string, mode: LessonMode = "lesson") =>
     setLesson({ id, mode });
@@ -387,13 +410,15 @@ export default function App() {
           <BrandSignature />
         </button>
         <nav aria-label="Main navigation" className="main-nav">
-          {nav.map((n) => (
+          {/* v3 nav (option 1): the four study modes, the same as the phone; More opens the study desk. */}
+          {nav.filter((n) => n.mobile).map((n) => (
             <button
               key={n.id}
               className={route === n.id ? "active" : ""}
               aria-current={route === n.id ? "page" : undefined}
               onClick={() => navigate(n.id)}
             >
+              <span lang="zh-CN" className="nav-zh" aria-hidden="true">{n.zh}</span>
               {n.label}
             </button>
           ))}
@@ -427,8 +452,7 @@ export default function App() {
       {signInExpired && online && (
         <div className="signin-banner" role="alert">
           <p>
-            Your Kiyo sign-in expired. Lessons still work, but Sayo’s voice, sync and her daily
-            note need it.
+            Your sign-in expired. Sign in again for Sayo’s voice and sync.
           </p>
           <button className="button" onClick={signInAgain}>
             Sign in again
@@ -459,10 +483,6 @@ export default function App() {
               onReading={setReading}
             />
           )}
-          {route === "library" && <CourseLibrary onLesson={openLesson} onReading={setReading} onSpeak={(id) => {
-            navigate("speak");
-            setSpeakScenario(id);
-          }} />}
           {route === "learn" && (
             <Learn
               onLesson={openLesson}
@@ -473,13 +493,6 @@ export default function App() {
               }}
             />
           )}
-          {route === "practice" && (
-            <Practice
-              profile={profile}
-              onLesson={openLesson}
-              onReview={() => navigate("review")}
-            />
-          )}
           {route === "speak" && (
             <Conversation
               key={speakScenario ?? "default"}
@@ -487,11 +500,23 @@ export default function App() {
               initialScenario={speakScenario}
             />
           )}
+          {ROOMS.includes(route) && <div className={`press-page press-room room-${route}`}>
+          {route === "library" && <CourseLibrary onLesson={openLesson} onReading={setReading} onSpeak={(id) => {
+            navigate("speak");
+            setSpeakScenario(id);
+          }} />}
+          {route === "practice" && (
+            <Practice
+              profile={profile}
+              onLesson={openLesson}
+              onReview={() => navigate("review")}
+            />
+          )}
           {route === "media" && <MediaLab profile={profile} />}
           {route === "hsk" && (
             <Hsk onLesson={openLesson} onFocus={setHskFocus} />
           )}
-          {route === "progress" && <Progress onLesson={openLesson} voiceURI={profile.voiceURI} />}
+          {route === "progress" && <Progress key={progressSection} onLesson={openLesson} voiceURI={profile.voiceURI} initialSection={progressSection} />}
           {route === "dictionary" && <Dictionary profile={profile} />}
           {route === "settings" && (
             <Settings profile={profile} onMascot={() => navigate("mascot")} />
@@ -499,6 +524,7 @@ export default function App() {
           {route === "review" && (
             <Review profile={profile} onLearn={() => navigate("read")} />
           )}
+          </div>}
         </Suspense>
       </main>
       <nav className="tabbar" aria-label="Main navigation">
@@ -518,7 +544,7 @@ export default function App() {
             </button>
           ))}
         <button
-          className={!current?.mobile && route !== "today" ? "active" : ""}
+          className={!current?.mobile && !["today", "settings", "dictionary"].includes(route) ? "active" : ""}
           aria-expanded={more}
           aria-controls="study-menu"
           aria-haspopup="dialog"
@@ -530,35 +556,16 @@ export default function App() {
           <span>More</span>
         </button>
       </nav>
-      <dialog ref={menu} id="study-menu" className="study-menu" aria-labelledby="study-menu-title"
-        onClose={() => setMore(false)} onClick={(e) => { if (e.target === e.currentTarget) setMore(false); }}>
-        <header><h2 id="study-menu-title">Your study desk</h2><button className="icon-button" aria-label="Close study desk" onClick={() => setMore(false)}><X size={20} /></button></header>
-        <nav aria-label="More navigation">
-          {(
-            [
-              ["library", "Course library", "课程"],
-              ["practice", "Practice", "练"],
-              ["hsk", "HSK", "考"],
-              ["media", "Media", "看"],
-              ["review", "Review", "复习"],
-              ["progress", "Progress", "进步"],
-              ["dictionary", "Dictionary", "词典"],
-              ["settings", "Settings", "设置"],
-              ["mascot", "Sayo & her voice", "小夜"],
-            ] as [Route, string, string][]
-          ).map(([id, label, zh]) => (
-            <button
-              key={id}
-              onClick={() => navigate(id)}
-            >
-              <span lang="zh-CN" aria-hidden>
-                {zh}
-              </span>
-              {label}
-            </button>
-          ))}
-        </nav>
-      </dialog>
+      <StudyDesk
+        open={more}
+        onClose={() => setMore(false)}
+        returnFocus={moreTrigger.current}
+        dueCount={dueCount}
+        onNavigate={(id, opts) => {
+          if (id === "progress") setProgressSection(opts?.section ?? "Capabilities");
+          navigate(id);
+        }}
+      />
     </div>
   );
 }
@@ -868,6 +875,8 @@ function Today({
     memories = useLiveQuery(() => db.memories.toArray()) ?? [];
   const status = useCharacterStatus(),
     known = knownSet(status);
+  // The bench waits for the learner's record, so a stale "next" character never flashes while it loads.
+  const ready = useLiveQuery(() => db.attempts.count().then(() => db.memories.count()).then(() => true), [], false);
   const path = pathOf(profile);
   const complete = new Set(
     sessions
@@ -922,6 +931,15 @@ function Today({
         item.route === "listening" ? "listening" : "lesson",
       );
   };
+  // Characters missed today come back in review: the type case tags them (DESIGN.md, Components).
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const missedToday = new Set(
+    attempts
+      .filter((a) => a.at >= dayStart && a.correct === false && a.phraseId.startsWith("c:"))
+      .map((a) => a.phraseId.slice(2)),
+  );
+  // After today's study, due reviews lead; Continue stays beside them.
+  const reviewFirst = studiedToday && due > 0;
   const recognised = Object.values(status).filter(
     (s) => s === "recognised" || s === "secure",
   ).length;
@@ -949,21 +967,102 @@ function Today({
     }
   }
   return (
-    <div className="today">
-      <header className="today-head">
-        <div>
-          <p className="dateline">
-            {date}
-            <span lang="zh-CN">{chineseDate(now)}</span>
-          </p>
-          <h1>
-            {greeting(now)}
-            {profile.name ? `, ${profile.name}` : ""}.
-          </h1>
-        </div>
-        {/* Sayo's card: her name, a halo, today's line and her voice, framed like a study-desk portrait. */}
+    <div className="today press-today" data-ready={ready ? "" : undefined} aria-busy={!ready}>
+      {/* v3, The Night Press: the proof sheet, the type case and Sayo at the bench (DESIGN.md, Layout). */}
+      <div className="press-bench">
+        <section className="proof press-proof lead" aria-labelledby="lead-title">
+          <header className="today-head">
+            <p className="dateline">
+              {date}
+              <span lang="zh-CN">{chineseDate(now)}</span>
+            </p>
+            <h1>
+              {greeting(now)}
+              {profile.name ? `, ${profile.name}` : ""}.
+            </h1>
+          </header>
+          <div className="lead-actions">
+            {reviewFirst && (
+              <>
+                <button className="button lead-review" onClick={() => onNavigate("review")}>
+                  Review · {due} ready <Arrow />
+                </button>
+                <span className="lead-break" aria-hidden="true" />
+              </>
+            )}
+            <button
+              className={reviewFirst ? "button secondary" : "button"}
+              onClick={() => {
+                // The raised block flies into the lesson's composing stick (v3 motion).
+                rememberFlight(document.querySelector(".type-cell.raised .type-block"));
+                if (readFirst) onLesson(nextRead.id);
+                else onLesson(nextSpeak.id);
+              }}
+            >
+              <span>Continue<span className="lead-cont-title"> · {readFirst ? nextRead.title : nextSpeak.title}</span></span> <Arrow />
+            </button>
+            <AudioButton
+              text={
+                readFirst
+                  ? featured.say
+                  : phraseById[nextSpeak.phrases[0]].audio.text
+              }
+              voiceURI={profile.voiceURI}
+              label={`Hear ${readFirst ? featured.hanzi : phraseById[nextSpeak.phrases[0]].hanzi}`}
+            />
+          </div>
+          <div className="lead-row">
+            {readFirst ? (
+              <button
+                className="lead-glyph"
+                onClick={() => onLesson(nextRead.id)}
+                aria-label={`Start lesson: ${nextRead.title}`}
+              >
+                <span lang="zh-CN" className="sr-only">{featured.hanzi}</span>
+                <StrokeGlyph char={featured.hanzi} className="lead-strokes" />
+                <span className="lead-glyph-gloss">{featured.meaning}</span>
+              </button>
+            ) : (
+              <button
+                className="lead-glyph lead-phrase"
+                onClick={() => onLesson(nextSpeak.id)}
+                aria-label={`Start lesson: ${nextSpeak.title}`}
+              >
+                <span lang="zh-CN">{phraseById[nextSpeak.phrases[0]].hanzi}</span>
+                <Pinyin text={phraseById[nextSpeak.phrases[0]].pinyin} />
+              </button>
+            )}
+            <div className="lead-copy">
+              <h2 id="lead-title">
+                {readFirst ? nextRead.title : nextSpeak.title}
+              </h2>
+              <p className="lead-meta">
+                {readFirst ? (
+                  <><span className="nw">Lesson {readingLessons.indexOf(nextRead) + 1} of {readingLessons.length}</span> · <span className="nw">{exercisesFor(nextRead).length} steps</span></>
+                ) : (
+                  <>{nextSpeak.unit} · <span className="nw">lesson {course.indexOf(nextSpeak) + 1}</span> · <span className="nw">{exercisesFor(nextSpeak).length} steps</span></>
+                )}
+              </p>
+              {readFirst && (
+                <p className="lead-next">
+                  Next: <span lang="zh-CN">{featured.hanzi}</span> <Pinyin text={featured.pinyin} /> · {featured.meaning}
+                </p>
+              )}
+              <p className="lead-desc">{readFirst ? nextRead.description : nextSpeak.description}</p>
+            </div>
+          </div>
+        </section>
+        {readFirst && (
+          <TypeCase
+            chars={nextRead.phrases.map((p) => p.slice(2))}
+            status={status}
+            next={featured.hanzi}
+            again={missedToday}
+          />
+        )}
+        {/* Sayo at the bench: her line, her voice, and the pointer lean (K8). */}
         <aside className="sayo-card" aria-label="Sayo, your study mentor">
-          <div className="sayo-card-head">
+          <div className="sayo-card-head sr-only">
             <span className="sayo-card-name">
               <span lang="zh-CN">小夜</span> Sayo
             </span>
@@ -978,71 +1077,7 @@ function Today({
             follow
           />
         </aside>
-      </header>
-      <section className="lead" aria-labelledby="lead-title">
-        {readFirst ? (
-          <button
-            className="lead-glyph"
-            onClick={() => onLesson(nextRead.id)}
-            aria-label={`Start lesson: ${nextRead.title}`}
-          >
-            <span lang="zh-CN">{featured.hanzi}</span>
-            <span className="lead-glyph-gloss">{featured.meaning}</span>
-          </button>
-        ) : (
-          <button
-            className="lead-glyph lead-phrase"
-            onClick={() => onLesson(nextSpeak.id)}
-            aria-label={`Start lesson: ${nextSpeak.title}`}
-          >
-            <span lang="zh-CN">{phraseById[nextSpeak.phrases[0]].hanzi}</span>
-            <Pinyin text={phraseById[nextSpeak.phrases[0]].pinyin} />
-          </button>
-        )}
-        <div className="lead-copy">
-          <p className="eyebrow">
-            {readFirst
-              ? `Characters · lesson ${readingLessons.indexOf(nextRead) + 1} of ${readingLessons.length}`
-              : `${nextSpeak.unit} · lesson ${course.indexOf(nextSpeak) + 1}`}
-          </p>
-          <h2 id="lead-title">
-            {readFirst ? nextRead.title : nextSpeak.title}
-          </h2>
-          <p>{readFirst ? nextRead.description : nextSpeak.description}</p>
-          {readFirst && (
-            <p
-              className="lead-chars"
-              lang="zh-CN"
-              aria-label="Characters in this lesson"
-            >
-              {nextRead.phrases.map((p) => (
-                <span key={p} className={`s-${status[p.slice(2)]}`}>
-                  {p.slice(2)}
-                </span>
-              ))}
-            </p>
-          )}
-          <div className="lead-actions">
-            <button
-              className="button"
-              onClick={() =>
-                readFirst ? onLesson(nextRead.id) : onLesson(nextSpeak.id)
-              }
-            >
-              Continue <Arrow />
-            </button>
-            <AudioButton
-              text={
-                readFirst
-                  ? featured.say
-                  : phraseById[nextSpeak.phrases[0]].audio.text
-              }
-              voiceURI={profile.voiceURI}
-              label="Hear it"
-            />
-          </div>
-        </div>
-      </section>
+      </div>
 
       <SayoNote
         profile={profile}
@@ -1262,11 +1297,10 @@ function Learn({
         const sample = phraseById[l.phrases[0]].hanzi;
         return {
           id: l.id,
-          face: (
-            <span lang="zh-CN">{Array.from(sample).slice(0, 2).join("")}</span>
-          ),
+          face: <GalleyFace text={sample} />,
           title: l.title,
-          detail: `${phraseById[l.phrases[0]].pinyin} · ${l.minutes} min`,
+          pinyin: phraseById[l.phrases[0]].pinyin,
+          detail: `${l.minutes} min`,
           status: done.has(l.id) ? "done" : "open",
           onOpen: () => onLesson(l.id),
         } satisfies PathNode;
@@ -1284,15 +1318,12 @@ function Learn({
       id: l.id,
       face:
         l.packPart === "words" ? (
-          <span lang="zh-CN">
-            {Array.from(phraseById[l.phrases[0]]?.hanzi ?? "词")
-              .slice(0, 2)
-              .join("")}
-          </span>
+          <GalleyFace text={phraseById[l.phrases[0]]?.hanzi ?? "词"} />
         ) : (
           stoneIcon.check
         ),
       title: l.packPart === "words" ? "New words" : "Grammar & usage",
+      pinyin: l.packPart === "words" ? phraseById[l.phrases[0]]?.pinyin : undefined,
       detail: `${l.phrases.length} ${l.packPart === "words" ? "words" : "items"} · ${l.minutes} min`,
       status: done.has(l.id) ? "done" : "open",
       kind: l.packPart === "words" ? "learn" : "check",
@@ -1351,19 +1382,20 @@ function Learn({
     },
     { dependencies: [shownLevel], scope: gridRef, revertOnUpdate: true },
   );
-  const stage = levels.indexOf(levelOf.get(currentUnit.id) ?? "foundation");
   return (
-    <div className="listen-page">
-      <header className="page-head">
-        <p className="eyebrow">
-          <span lang="zh-CN">听</span> Listen
-        </p>
-        <h1>Hear it first. Then say it back.</h1>
-        <p className="lede">
-          Short lessons that start with sound: say hello, count, order a drink.
-          Every new phrase shows its pinyin so you always know how to say it.
-        </p>
-      </header>
+    <div className="listen-page press-page">
+      <div className="page-bench">
+        <header className="page-head page-proof">
+          <h1>Hear it first. Then say it back.</h1>
+          <p className="lede">
+            Short lessons that start with sound: say hello, count, order a drink.
+            Every new phrase shows its pinyin so you always know how to say it.
+          </p>
+        </header>
+        <aside className="page-sayo">
+          <MoSays state="listen" size={190} side="top" className="is-card" follow />
+        </aside>
+      </div>
       <section className="listen-focus" id="listen-focus" aria-labelledby="listen-focus-title">
         <div className="section-head">
           <h2 id="listen-focus-title">
@@ -1381,13 +1413,21 @@ function Learn({
             )}
           </p>
         </div>
-        <PathMap label="Listening path" units={[focus]} />
+        <PathMap
+          label="Listening path"
+          units={[focus]}
+          renderHear={(node) => {
+            const lesson = [...lessons, ...packLessons].find((l) => l.id === node.id);
+            const ph = lesson && phraseById[lesson.phrases[0]];
+            return ph ? <HearFirst hanzi={ph.hanzi} pinyin={ph.pinyin} meaning={ph.meaning} audio={ph.audio.text} /> : null;
+          }}
+        />
       </section>
       <section className="listen-units" aria-labelledby="listen-units-title">
         <div className="section-head">
           <h2 id="listen-units-title">Every unit</h2>
           <p className="muted">
-            {units.length} units from your first 你好 to HSK 6. Pick one to put it on the trail.
+            {units.length} units from your first 你好 to HSK 6. Pick one to open it above.
           </p>
         </div>
         <div className="level-strip" role="group" aria-label="Course level">
@@ -1443,10 +1483,7 @@ function Learn({
             })}
         </ul>
       </section>
-      <Journey current={Math.max(0, stage)} />
-      <p className="small content-note">
-        Original drafts · awaiting native educator and audio review.
-      </p>
+      <Journey place="Your place is the lesson raised above." />
     </div>
   );
 }
@@ -1454,15 +1491,17 @@ function Learn({
 function Progress({
   onLesson,
   voiceURI,
+  initialSection = "Capabilities",
 }: {
   onLesson: (id: string, mode: "assessment") => void;
   voiceURI?: string;
+  initialSection?: string;
 }) {
   const attempts = useLiveQuery(() => db.attempts.toArray()) ?? [],
     sessions = useLiveQuery(() => db.sessions.toArray()) ?? [],
     mistakes = useLiveQuery(() => db.mistakes.toArray()) ?? [];
   const status = useCharacterStatus();
-  const [section, setSection] = useState("Capabilities");
+  const [section, setSection] = useState(initialSection);
   const dimensions: [Modality, string, string][] = [
     ["reading", "Reading", "Characters and words understood without pinyin"],
     ["listening", "Listening", "Meaning recognised from audio alone"],
@@ -1473,19 +1512,38 @@ function Progress({
       "Limited scripted patterns, typed responses",
     ],
     ["media", "Media listening", "Gist and detail in the original scene"],
-    ["speaking", "Speaking", "Practice attempts; no automatic scoring"],
+    ["speaking", "Speaking", "Words and phrases practised aloud"],
   ];
   const counts = { new: 0, met: 0, recognised: 0, secure: 0 };
   for (const s of Object.values(status)) counts[s]++;
+  // Show the ten most recently practised characters, then fill vacant slots in lesson order.
+  const recent = new Map<string, number>();
+  for (const { phraseId, at } of attempts) {
+    if (!phraseId.startsWith("c:")) continue;
+    const c = phraseId.slice(2);
+    recent.set(c, Math.max(at, recent.get(c) ?? 0));
+  }
+  const sorts = Object.keys(status)
+    .filter((c) => status[c] !== "new")
+    .sort((a, b) => (recent.get(b) ?? 0) - (recent.get(a) ?? 0))
+    .slice(0, 10);
+  for (const lesson of readingLessons) {
+    if (sorts.length === 10) break;
+    for (const id of lesson.phrases) {
+      const c = id.slice(2);
+      if (id.startsWith("c:") && status[c] === "new" && !sorts.includes(c)) sorts.push(c);
+      if (sorts.length === 10) break;
+    }
+  }
   return (
     <div className="progress-page">
       <header className="page-head">
-        <p className="eyebrow">Progress</p>
-        <h1>What’s becoming possible.</h1>
+        <h1>Your progress.</h1>
         <p className="lede">
-          Evidence, one skill at a time. No single fluency score.
+          See what you can do without help.
         </p>
       </header>
+      <div className="room-paper">
       <div className="tabs" role="tablist" aria-label="Progress sections">
         {["Capabilities", "Seals", "Mistakes", "HSK alignment"].map((s) => (
           <button
@@ -1503,90 +1561,71 @@ function Progress({
           <p className="progress-summary">
             {sessions.length || attempts.length
               ? `${sessions.length} completed study sessions · ${attempts.length} saved attempts`
-              : "Nothing measured yet. Your first lesson gives you something real to build on."}
+              : "Your first characters will fill in as you meet them."}
           </p>
-          <section className="char-meter" aria-label="Character recognition">
-            <div className="meter" aria-hidden>
-              {(["secure", "recognised", "met", "new"] as const).map((k) => (
-                <i
-                  key={k}
-                  className={`s-${k}`}
-                  style={{ flexGrow: counts[k] }}
-                />
+          <section className="impressions" aria-label="Character recognition">
+            <div className="impression-stick" lang="zh-CN">
+              {sorts.map((c) => (
+                <span className={`type-block s-${status[c]}`} key={c}>
+                  <StrokeGlyph char={c} />
+                  <span className="sr-only">{c}, {STATUS_WORD[status[c]]}</span>
+                </span>
               ))}
             </div>
-            <dl>
-              <div>
-                <dt>Secure</dt>
-                <dd className="tabular">{counts.secure}</dd>
-              </div>
-              <div>
-                <dt>Recognised</dt>
-                <dd className="tabular">{counts.recognised}</dd>
-              </div>
-              <div>
-                <dt>Met</dt>
-                <dd className="tabular">{counts.met}</dd>
-              </div>
-              <div>
-                <dt>Not met</dt>
-                <dd className="tabular">{counts.new}</dd>
-              </div>
+            <dl className="impression-key">
+              {(["secure", "recognised", "met", "new"] as const).map((k) => (
+                <div key={k} className={`s-${k}`}>
+                  <dt>{STATUS_WORD[k]}</dt>
+                  <dd className="tabular">{counts[k]}</dd>
+                </div>
+              ))}
             </dl>
           </section>
-          <table className="capability-table">
-            <thead>
-              <tr>
-                <th scope="col">Skill</th>
-                <th scope="col">Evidence</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dimensions.map(([id, name, description]) => {
-                const e = skillEvidence(attempts, id);
-                return (
-                  <tr key={id} className="capability-row">
-                    <th scope="row">
-                      <strong>{name}</strong>
-                      <span>{description}</span>
-                    </th>
-                    <td>
-                      {id === "speaking" ? (
-                        <strong className="tabular">
-                          {attempts.filter((a) => a.modality === id).length}{" "}
-                          attempts
-                        </strong>
-                      ) : e.count ? (
-                        <>
-                          <strong className="tabular">
-                            {e.correct} / {e.count}
-                          </strong>
-                          <span>unaided answers correct</span>
-                        </>
-                      ) : (
-                        <span className="muted">Not measured yet</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
           <section className="assessment-invite">
             <div>
               <h2>First contact: a listening checkpoint</h2>
               <p>
-                Recognise the first useful expressions without a transcript. A
-                product exercise with familiar material, not an official rating.
+                Listen for familiar expressions without a transcript.
               </p>
             </div>
             <button
-              className="button secondary"
+              className="button"
               onClick={() => onLesson("first", "assessment")}
             >
               Try the checkpoint <Arrow />
             </button>
           </section>
+          <dl className="skill-ledger" aria-label="Skill evidence">
+            {dimensions.map(([id, name, description]) => {
+              const e = skillEvidence(attempts, id);
+              return (
+                <div key={id} className="capability-row">
+                  <dt>
+                    {name}
+                    <span className="skill-note">{description}</span>
+                  </dt>
+                  {/* Ten wells per skill, inked one by one as unaided answers come in. */}
+                  <dd className="skill-run" aria-hidden="true">
+                    {Array.from({ length: 10 }, (_, i) => (
+                      <i key={i} className={i < Math.min(10, id === "speaking" ? attempts.filter((a) => a.modality === id).length : e.correct) ? "is-inked" : ""} />
+                    ))}
+                  </dd>
+                  <dd className="skill-evidence">
+                    {id === "speaking" ? (
+                      <strong className="tabular">
+                        {attempts.filter((a) => a.modality === id).length} attempts
+                      </strong>
+                    ) : e.count ? (
+                      <>
+                        <strong className="tabular">{e.correct} / {e.count}</strong>{" "}
+                        unaided answers correct
+                      </>
+                    ) : "Not measured yet"}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
         </>
       ) : section === "Seals" ? (
         <SealBook status={status} voiceURI={voiceURI} />
@@ -1633,8 +1672,7 @@ function Progress({
         <div className="standards-page">
           <h2>Communication first. Standards alongside.</h2>
           <p>
-            Formal mappings are not yet verified. We don’t turn a small seed
-            curriculum into an exam-readiness percentage.
+            Compare the course with the official standards below.
           </p>
           {standards.map((s) => (
             <article key={s.id}>
@@ -1656,9 +1694,9 @@ function Progress({
               </li>
             ))}
           </ol>
-          <p className="small">No certificate is issued by this app.</p>
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -1685,9 +1723,9 @@ function Dictionary({ profile }: { profile: Profile }) {
   return (
     <div className="dictionary-page">
       <header className="page-head">
-        <p className="eyebrow">Dictionary</p>
-        <h1>Every character and phrase in your course.</h1>
+        <h1>Every word in your course.</h1>
       </header>
+      <div className="room-paper">
       <label className="search">
         <MagnifyingGlass size={22} />
         <span className="sr-only">Search the course</span>
@@ -1727,11 +1765,15 @@ function Dictionary({ profile }: { profile: Profile }) {
                   );
                 }}
               >
-                <span className="wl-zh" lang="zh-CN">
-                  {p.hanzi}
+                {/* Each entry is a galley line: the word in metal type, its pinyin and meaning beside it. */}
+                <span className="wl-zh">
+                  <GalleyFace text={p.hanzi} />
+                  <span className="sr-only" lang="zh-CN">{p.hanzi}</span>
                 </span>
-                <Pinyin text={p.pinyin} />
-                <span className="wl-en">{p.meaning}</span>
+                <span className="wl-text">
+                  <Pinyin text={p.pinyin} />
+                  <span className="wl-en">{p.meaning}</span>
+                </span>
               </button>
             </li>
           ))}
@@ -1752,6 +1794,11 @@ function Dictionary({ profile }: { profile: Profile }) {
             </li>
           )}
         </ul>
+        {!pick && (
+          <aside className="word-detail is-empty" aria-hidden="true">
+            <p>Pick any line to see it written, hear it and read how it is used.</p>
+          </aside>
+        )}
         {pick && (
           <aside className="word-detail">
             <button className="text-button" onClick={() => setSelected(null)}>
@@ -1799,13 +1846,20 @@ function Dictionary({ profile }: { profile: Profile }) {
                 </dl>
               </>
             )}
-            <p className="small">
-              Original draft · awaiting native educator review.
-            </p>
           </aside>
         )}
       </div>
+      </div>
     </div>
+  );
+}
+
+function OrderHeading({ mark, id, children }: { mark: string; id: string; children: string }) {
+  return (
+    <h2 id={id} tabIndex={-1} className="order-heading">
+      <span className="type-block"><StrokeGlyph char={mark} /></span>
+      {children}
+    </h2>
   );
 }
 
@@ -1821,6 +1875,9 @@ function Settings({
     [voices, setVoices] = useState(mandarinVoices()),
     [reset, setReset] = useState(false),
     [restoreFile, setRestoreFile] = useState<File | null>(null);
+  // Reflect a press immediately while the live query catches up with the write.
+  const [preferences, setPreferences] = useState(profile);
+  useEffect(() => setPreferences(profile), [profile]);
   useEffect(() => {
     const load = () => setVoices(mandarinVoices());
     globalThis.speechSynthesis?.addEventListener("voiceschanged", load);
@@ -1833,11 +1890,13 @@ function Settings({
     return () => clearTimeout(t);
   }, [message]);
   async function update(p: Partial<Profile>) {
+    setPreferences((current) => ({ ...current, ...p }));
     try {
-      await db.profiles.put({ ...profile, ...p });
+      await db.profiles.update(profile.id, p);
       setMessage("Saved.");
       setError("");
     } catch {
+      setPreferences(profile);
       setError("Preferences could not be saved. Please try again.");
     }
   }
@@ -1867,16 +1926,57 @@ function Settings({
   return (
     <div className="settings-page">
       <header className="page-head">
-        <p className="eyebrow">Settings</p>
-        <h1>Your study room.</h1>
+        <h1>Settings.</h1>
+        <p className="lede">How Kiyo looks, sounds and keeps your record.</p>
       </header>
+      <div className="room-paper">
+      <nav className="order-index" aria-label="Settings sections">
+        {(["Learning", "Sound", "Account", "Data"] as const).map((label) => (
+          <button
+            key={label}
+            className="text-button"
+            onClick={() => {
+              const heading = document.getElementById(`order-${label.toLowerCase()}`);
+              heading?.focus({ preventScroll: true });
+              heading?.scrollIntoView({ block: "start", behavior: "instant" });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       <div className="settings-layout">
         <section>
-          <h2>Learning</h2>
+          <OrderHeading mark="学" id="order-learning">Learning</OrderHeading>
+          <fieldset className="segmented">
+            <legend>Where to begin each day</legend>
+            <div className="path-slugs">
+              {paths.map((p) => (
+                <button
+                  key={p.id}
+                  aria-pressed={pathOf(profile) === p.id}
+                  onClick={() => void update({ path: p.id })}
+                >
+                  {p.title}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {/* Daily time as type slugs, the same picker language as onboarding (design review 3). */}
+          <fieldset className="segmented daily-time">
+            <legend>Daily time, in minutes</legend>
+            <div className="path-slugs">
+              {[10, 20, 30, 45, 60].map((n) => (
+                <button key={n} aria-pressed={profile.minutes === n} aria-label={`${n} minutes`} onClick={() => void update({ minutes: n })}>
+                  {n}<span className="slug-unit"> min</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <label className="check-field">
             <input
               type="checkbox"
-              checked={profile.mascotEnabled !== false}
+              checked={preferences.mascotEnabled !== false}
               onChange={(e) => void update({ mascotEnabled: e.target.checked })}
             />
             <span>
@@ -1887,7 +1987,7 @@ function Settings({
           <label className="check-field">
             <input
               type="checkbox"
-              checked={profile.mascotMotion !== false}
+              checked={preferences.mascotMotion !== false}
               onChange={(e) => void update({ mascotMotion: e.target.checked })}
             />
             <span>
@@ -1900,7 +2000,7 @@ function Settings({
           <label className="check-field">
             <input
               type="checkbox"
-              checked={profile.showStreak !== false}
+              checked={preferences.showStreak !== false}
               onChange={(e) => void update({ showStreak: e.target.checked })}
             />
             <span>
@@ -1914,35 +2014,10 @@ function Settings({
           <button className="text-button" onClick={onMascot}>
             Meet Sayo · her moods and phrases <Arrow />
           </button>
-          <fieldset className="segmented">
-            <legend>Where to begin each day</legend>
-            {paths.map((p) => (
-              <button
-                key={p.id}
-                aria-pressed={pathOf(profile) === p.id}
-                onClick={() => void update({ path: p.id })}
-              >
-                {p.title}
-              </button>
-            ))}
-          </fieldset>
-          <label className="field">
-            Daily time
-            <select
-              value={profile.minutes}
-              onChange={(e) => void update({ minutes: +e.target.value })}
-            >
-              {[10, 20, 30, 45, 60].map((n) => (
-                <option key={n} value={n}>
-                  {n} minutes
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="check-field">
             <input
               type="checkbox"
-              checked={profile.pinyin}
+              checked={preferences.pinyin}
               onChange={(e) => void update({ pinyin: e.target.checked })}
             />
             <span>
@@ -1953,7 +2028,7 @@ function Settings({
           <label className="check-field">
             <input
               type="checkbox"
-              checked={profile.toneColors !== false}
+              checked={preferences.toneColors !== false}
               onChange={(e) => void update({ toneColors: e.target.checked })}
             />
             <span>
@@ -1963,10 +2038,12 @@ function Settings({
               </small>
             </span>
           </label>
+          <ReminderSettings profile={profile} />
+          <OrderHeading mark="声" id="order-sound">Sound</OrderHeading>
           <label className="check-field">
             <input
               type="checkbox"
-              checked={profile.sfx !== false}
+              checked={preferences.sfx !== false}
               onChange={(e) => {
                 void update({ sfx: e.target.checked });
                 if (e.target.checked) {
@@ -1979,29 +2056,30 @@ function Settings({
               Sound effects
               <small>
                 A soft pop when you pick an answer, a chime when it's right, a
-                low note when it isn't, and a light buzz on Android phones. Off
-                in quiet mode.
+                low note when it isn't, and a light buzz on Android phones.
               </small>
+              {profile.quiet && <em className="quiet-note">Paused while quiet mode is on.</em>}
             </span>
           </label>
           <label className="check-field">
             <input
               type="checkbox"
-              checked={profile.readChoices !== false}
+              checked={preferences.readChoices !== false}
               onChange={(e) => void update({ readChoices: e.target.checked })}
             />
             <span>
               Sayo reads the answer you pick
               <small>
                 Tap a Chinese answer and hear it in her voice. Never in listening
-                checks or exams. Off in quiet mode.
+                checks or exams.
               </small>
+              {profile.quiet && <em className="quiet-note">Paused while quiet mode is on.</em>}
             </span>
           </label>
           <label className="check-field">
             <input
               type="checkbox"
-              checked={profile.quiet}
+              checked={preferences.quiet}
               onChange={(e) => void update({ quiet: e.target.checked })}
             />
             <span>
@@ -2012,7 +2090,6 @@ function Settings({
               </small>
             </span>
           </label>
-          <ReminderSettings profile={profile} />
           <label className="field">
             Sayo’s voice
             <select
@@ -2042,28 +2119,33 @@ function Settings({
           </p>
         </section>
         <section>
-          <h2>Account</h2>
+          <OrderHeading mark="人" id="order-account">Account</OrderHeading>
           <AccountPanel onChange={update} />
           <SyncPanel />
-          <h2>Your data</h2>
+          <OrderHeading mark="存" id="order-data">Your data</OrderHeading>
           <p>
-            Learning records always stay available in this browser. Cloud sync
-            is optional. Keep an exported backup before clearing browser data.
+            Keep an exported backup before you clear this browser's data.
           </p>
           <button className="button secondary" onClick={() => void backup()}>
             <DownloadSimple size={18} /> Export learning record
           </button>
-          <label className="field">
-            Restore a backup
-            <input
-              type="file"
-              accept="application/json,.json"
-              onChange={(e) => {
-                setRestoreFile(e.target.files?.[0] ?? null);
-                setError("");
-              }}
-            />
-          </label>
+          <div className="backup-field">
+            <label htmlFor="restore-record">Restore a backup</label>
+            <label className="backup-picker" htmlFor="restore-record">
+              Choose a backup file
+              <input
+                id="restore-record"
+                aria-label="Restore a backup"
+                type="file"
+                accept="application/json,.json"
+                onChange={(e) => {
+                  setRestoreFile(e.target.files?.[0] ?? null);
+                  e.target.value = "";
+                  setError("");
+                }}
+              />
+            </label>
+          </div>
           {restoreFile && (
             <div className="confirm-box">
               <p>
@@ -2084,6 +2166,13 @@ function Settings({
             No recording leaves the tab. Recordings are temporary and not
             included in backups.
           </p>
+          <p className="small about-note">
+            Stroke data from{" "}
+            <a href="https://github.com/skishore/makemeahanzi" target="_blank" rel="noreferrer">Make Me a Hanzi</a>{" "}
+            (Arphic Public License).
+          </p>
+        </section>
+        <section className="order-reset">
           <h3>Start again</h3>
           {reset ? (
             <div className="confirm-box danger">
@@ -2115,16 +2204,10 @@ function Settings({
               </button>
             </div>
           ) : (
-            <button className="text-button" onClick={() => setReset(true)}>
+            <button className="text-button is-danger" onClick={() => setReset(true)}>
               <ArrowCounterClockwise size={17} /> Reset learning data
             </button>
           )}
-          <p className="small about-note">
-            {brand.name} {brand.zh} · early learning release. Original
-            curriculum drafts. No official certification, validated fluency
-            estimate, or automated pronunciation assessment. Stroke data from
-            Make Me a Hanzi (Arphic Public License).
-          </p>
         </section>
       </div>
       <p
@@ -2139,6 +2222,7 @@ function Settings({
           {error}
         </p>
       )}
+      </div>
     </div>
   );
 }
@@ -2195,7 +2279,7 @@ function AccountPanel({
         <strong>Studying without an account</strong>
         <span className="small">
           {authConfigured
-            ? "Sign in so we know it’s you. Your progress here is kept."
+            ? "Sign in with Google to keep a copy of your progress in the cloud."
             : "Accounts aren’t switched on yet. Everything is saved in this browser."}
         </span>
       </span>
@@ -2210,7 +2294,7 @@ function AccountPanel({
               )
             }
           >
-            Google
+            Sign in with Google
           </button>
           {oauthConfigured("apple") && (
             <button
@@ -2221,7 +2305,7 @@ function AccountPanel({
                 )
               }
             >
-              Apple
+              Sign in with Apple
             </button>
           )}
         </span>

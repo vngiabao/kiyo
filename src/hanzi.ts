@@ -7,7 +7,7 @@ import { compiledPacks } from "./pack-content";
 // learner never mistakes a mnemonic for etymology. Awaiting educator review.
 const provenance: Provenance = {
   status: "AI-assisted draft",
-  author: "Tingjian original seed",
+  author: "Kiyo original seed",
   reviewer: null,
   version: 1,
   sources: ["Unicode Unihan", "CC-CEDICT (reference)", "Make Me a Hanzi (stroke data)"],

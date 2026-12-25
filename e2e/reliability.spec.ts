@@ -110,7 +110,7 @@ test("conversation help remains supported after hiding it", async ({
   await page.locator(".main-nav").getByRole("button", { name: "Speak", exact: true }).click();
   await page.getByRole("button", { name: "Begin conversation" }).click();
   await page.getByRole("button", { name: "Show transcript & help" }).click();
-  await page.getByRole("button", { name: "Hide support" }).click();
+  await page.getByRole("button", { name: "Hide help" }).click();
   await page.getByRole("textbox").fill("你好");
   await page.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.locator(".turn-count")).toHaveText("2 / 4");
@@ -128,7 +128,8 @@ test("microphone refusal offers a usable alternative", async ({ page }) => {
   });
   await start(page, false);
   await page.getByRole("button", { name: "Save and exit" }).click();
-  await page.locator(".main-nav").getByRole("button", { name: "Practice", exact: true }).click();
+  await page.locator(".desktop-more").click(); // v3 nav: Practice lives in the study desk
+  await page.getByRole("dialog", { name: "Your study desk" }).getByRole("button", { name: "Practice", exact: true }).click();
   await page.getByRole("tab", { name: "Pronunciation" }).click();
   await page.getByRole("button", { name: "Record yourself" }).click();
   await expect(page.getByRole("alert")).toContainText(
@@ -221,7 +222,8 @@ test("installed production shell, routes and bundled audio work offline", async 
     page.getByRole("button", { name: "Continue", exact: true }),
   ).toBeEnabled({ timeout: 12000 });
   await page.getByRole("button", { name: "Save and exit" }).click();
-  await page.locator(".main-nav").getByRole("button", { name: "Media", exact: true }).click();
+  await page.locator(".desktop-more").click(); // v3 nav: Media lives in the study desk
+  await page.getByRole("dialog", { name: "Your study desk" }).getByRole("button", { name: "Media", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Before they leave." }),
   ).toBeVisible();
