@@ -17,7 +17,7 @@
   --p-latin: "Besley", "Noto Serif SC", Georgia, serif; --p-han: "Noto Serif SC", serif; --p-py: "Instrument Sans Variable", "Noto Serif SC", sans-serif;
   --p-e: cubic-bezier(0.23, 1, 0.32, 1); --p-m: cubic-bezier(0.77, 0, 0.175, 1);
   --u: clamp(0.78px, 0.0625vw, 1.6px);
-  --p-tone-1: #a8332b; --p-tone-2: #8a5a00; --p-tone-3: #1f6b55; --p-tone-4: #2d4f99; --p-tone-5: #5b6470; --p-glow-rgb: 114 217 185; --p-brass: #d6b47c; --p-brass-2: #b8935b; --p-brass-ink: #2b1d0e; --p-ink-rgb: 28 38 51; --p-stock-rgb: 236 229 214; --p-night-rgb: 16 21 29; --p-black: 0 0 0; --p-white: 255 255 255; --p-on-ink: #fff; --p-shade: #000; --p-ink-4: #56606e; --p-writer-line: #c9bea8; --p-stick-ink: #ece5d6;
+  --p-tone-1: #a8332b; --p-tone-2: #8a5a00; --p-tone-3: #1f6b55; --p-tone-4: #2d4f99; --p-tone-5: #5b6470; --p-brass: #d6b47c; --p-brass-2: #b8935b; --p-brass-ink: #2b1d0e; --p-ink-rgb: 28 38 51; --p-stock-rgb: 236 229 214; --p-night-rgb: 16 21 29; --p-black: 0 0 0; --p-white: 255 255 255; --p-on-ink: #fff; --p-shade: #000; --p-ink-4: #56606e; --p-writer-line: #c9bea8; --p-stick-ink: #ece5d6;
 }
 /* The two section ramps as named tokens (skills-steward, group 3). */
 :root {
@@ -94,6 +94,8 @@ html[data-route="today"] body::before, body:has(.focus-layout)::before { display
   background: var(--p-type-face-2); color: rgb(var(--p-ink-rgb) / .62); border-color: rgb(var(--p-ink-rgb) / .2); box-shadow: none;
 }
 .press-today :focus-visible, .focus-layout :focus-visible { outline: 3px solid var(--p-focus); outline-offset: 3px; }
+/* On the paper card the pale ring reads at about 1.8:1; there it takes the section hue (about 6.8:1). Walnut and bench surfaces keep the pale ring. */
+.focus-layout :is(.exercise, .lesson-done, .level-up, .part-break) :focus-visible:not(:is(.lesson-mo, .hanzi-stage) *) { outline-color: var(--p-hue); }
 
 /* ---------- Today ---------- */
 .press-today { max-width: none; }
@@ -465,6 +467,9 @@ html[data-route="today"] body::before, body:has(.focus-layout)::before { display
 .press-why [lang] { font-family: var(--p-han); font-weight: 600; }
 /* Count dots in ink, as in the prototype. */
 .focus-layout .count-dots i { background: var(--p-ink); }
+/* Count: rows of five on the type face (a ten-frame), dots sized to the tile at every width. */
+.focus-layout .exercise.kind-count > .exercise-stage > .count-dots { grid-template-columns: repeat(var(--cols, 5), 13%); gap: 6%; justify-content: center; align-content: center; padding: 0; max-width: none; }
+.focus-layout .exercise.kind-count .count-dots i { width: 100%; height: auto; aspect-ratio: 1; }
 /* Desk tiles: a fixed column for the Chinese mark, so the English labels line up. */
 .study-menu nav button span[lang] { flex: none; width: 2.4em; text-align: center; }
 /* Desktop nav: the study mode's Chinese mark beside its name. */
@@ -674,9 +679,16 @@ html[data-route="today"] body::before, body:has(.focus-layout)::before { display
 
 /* The pinned footer gets its paper fade only while the card scrolls under it (data-stuck, set by an IntersectionObserver). The fade ends on the card's own foot colour. */
 .focus-layout .exercise.kind-meet > .exercise-footer[data-stuck] { background: linear-gradient(180deg, rgb(var(--p-white) / 0), var(--p-paper-2) 32%); }
+/* An in-context verdict pins the same way at every size: the reveal stays under the header, Continue at the window's foot. */
+.focus-layout .exercise.kind-incontext > .exercise-footer:is(.is-right, .is-wrong) {
+  position: sticky; bottom: 0; z-index: 5; padding-top: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.focus-layout .exercise.kind-incontext > .exercise-footer:is(.is-right, .is-wrong)[data-stuck] { background: linear-gradient(180deg, rgb(var(--p-white) / 0), var(--p-paper-2) 24px); }
 /* A miss says it once: the sentence carries the answer and its sound, so the separate answer line gives way. */
 .focus-layout .verdict:has(.press-why) .verdict-answer { display: none; }
 .press-why .audio-control { display: inline-flex; vertical-align: middle; margin-left: 4px; }
+/* "Watch the strokes" is a full 44px target at every size (v2 had 36px). Set before the short-phone zoom below, which scales it back up. */
+.focus-layout .exercise.kind-meet .stage-action { min-height: 44px; }
 @media (max-width: 899px) and (max-height: 720px) {
   /* Short phones: a smaller stroke stage, so the meaning sits above the pinned Continue.
      Its label and error line are scaled back up by the same factor, so they stay at 16px (and the button at 44px). */
@@ -684,8 +696,13 @@ html[data-route="today"] body::before, body:has(.focus-layout)::before { display
   .focus-layout .exercise.kind-meet .hanzi-stage :is(.stage-action, .inline-error) { font-size: calc(16px / .75); }
   .focus-layout .exercise.kind-meet .hanzi-stage .stage-action { min-height: calc(44px / .75); white-space: nowrap; }
 }
-/* "Watch the strokes" is a full 44px target at every size (v2 had 36px). */
-.focus-layout .exercise.kind-meet .stage-action { min-height: 44px; }
+/* Phones also scale the stroke stage to 0.84 (styles.css, v2), so the button is set taller by the same factor and lands at 44px. */
+@media (max-width: 640px) {
+  .focus-layout .exercise.kind-meet .hanzi-stage .stage-action { min-height: calc(44px / .84); }
+}
+@media (max-width: 640px) and (max-height: 720px) {
+  .focus-layout .exercise.kind-meet .hanzi-stage .stage-action { min-height: calc(44px / .75 / .84); }
+}
 
 /* =========================================================================================
    Group 2: Read (the type cabinet), Listen (the galley read aloud), Speak (the rehearsal script).
@@ -1623,3 +1640,233 @@ html:is([data-route="library"], [data-route="practice"], [data-route="media"], [
 .press-room .review-count.is-clear { color: var(--p-good); rotate: 0deg; }
 .press-room .review-count.is-clear > span:first-child { font: 400 clamp(40px, 4.4vw, 64px) / 1 var(--p-han); }
 @media (max-width: 899px) { .press-room .review-count.is-clear > span:first-child { font-size: 32px; } }
+
+/* ---------- Lesson recall: typed and built answers, per-choice Hear, the true finish (new rules only) ---------- */
+/* The entry sits where the choices would, beside the composing stick on desktop. */
+.focus-layout .exercise > .recall-entry { grid-row: 3; display: grid; gap: 14px; padding-left: calc(40 * var(--u)); padding-right: calc(40 * var(--u)); }
+.focus-layout .recall-field { display: grid; gap: 8px; margin: 0; }
+.focus-layout .recall-label { font: 600 16px var(--p-latin); color: var(--p-ink-2); }
+.focus-layout .recall-field input {
+  width: 100%; min-height: 60px; padding: 0 16px; border-radius: 4px; color: var(--p-ink); background: var(--p-field);
+  border: 1.5px solid rgb(var(--p-ink-rgb) / .34); font: 400 22px var(--p-latin); caret-color: var(--p-hue);
+  box-shadow: 0 2px 0 rgb(var(--p-ink-rgb) / .08) inset;
+}
+.focus-layout .recall-field.is-pinyin input { font: 600 24px var(--p-py); color: var(--p-sound); }
+.focus-layout .recall-field input::placeholder { color: var(--p-ink-4); opacity: 1; }
+.focus-layout .recall-field input:focus-visible { outline: 3px solid var(--p-hue); outline-offset: 2px; }
+.focus-layout .recall-field input:disabled { opacity: 1; background: var(--p-paper); }
+.focus-layout .recall-field input::selection { background: var(--p-hue-face-2); color: var(--p-ink); }
+/* Five named tone keys and ü, set as type slugs. Each is at least 56px tall. */
+.focus-layout .tone-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.focus-layout .tone-key {
+  display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 64px; padding: 6px 4px; border-radius: 4px;
+  color: var(--p-ink); border: 1px solid rgb(var(--p-ink-rgb) / .18);
+  background: linear-gradient(180deg, var(--p-slug-face), var(--p-slug-face-2));
+  box-shadow: 0 -3px 0 var(--p-slug-shoulder) inset, 0 3px 0 var(--p-slug-side);
+  transition: transform 160ms var(--p-e), opacity 160ms var(--p-e);
+}
+.focus-layout .tone-key:not(:disabled):active { transform: scale(.96); }
+.focus-layout .tone-key:disabled { opacity: .45; }
+.focus-layout .tone-key:focus-visible { outline: 3px solid var(--p-hue); outline-offset: 2px; }
+.focus-layout .tone-mark { font: 600 28px / 1 var(--p-py); color: var(--p-sound); }
+.focus-layout .tone-name { font: 600 16px var(--p-latin); color: var(--p-ink-2); }
+.focus-layout .recall-retry { margin: 0; padding: 12px 14px; border-radius: 4px; background: var(--p-miss-wash); font: 600 20px / 1.4 var(--p-latin); color: var(--p-ink); }
+/* Building: the parts tapped so far, then the parts to choose from. */
+.focus-layout .build-assembly { min-height: 84px; border-bottom: 1.5px solid rgb(var(--p-ink-rgb) / .34); }
+.focus-layout .build-assembly > span { font: 400 16px var(--p-latin); color: var(--p-ink-2); }
+.focus-layout :is(.build-assembly, .build-bank) button {
+  min-width: 64px; height: 64px; color: var(--p-ink); font: 600 34px var(--p-han); border-radius: 6px;
+  background: linear-gradient(160deg, var(--p-type-face), var(--p-type-face-2));
+  box-shadow: 0 -3px 0 var(--p-type-shoulder) inset, 0 4px 0 var(--p-type-side);
+}
+.focus-layout :is(.build-assembly, .build-bank) button:focus-visible { outline: 3px solid var(--p-hue); outline-offset: 2px; }
+.focus-layout .build-assembly button { background: linear-gradient(160deg, var(--p-hue-soft), var(--p-hue-face-2)); box-shadow: 0 -3px 0 var(--p-hue-shoulder) inset, 0 4px 0 var(--p-hue-side); }
+.focus-layout .recall-yours [lang] { font-family: var(--p-han); font-weight: 600; }
+/* The word in its sentence. */
+.focus-layout .incontext-cue { margin: 4px 0 8px; font: 600 max(26px, calc(34 * var(--u))) / 1.5 var(--p-han); color: var(--p-ink); }
+.focus-layout .incontext-cue mark { padding: 0 .08em; color: var(--p-ink); background: var(--p-hue-soft); box-shadow: 0 2px 0 var(--p-hue); border-radius: 2px; }
+/* Per-choice Hear: a 44px chip on the slug's right edge; it never answers. */
+.focus-layout .choice-cell { position: relative; display: grid; min-width: 0; }
+.focus-layout .choice-cell > .choice { width: 100%; padding-right: 64px; }
+/* Square character slugs keep their glyph clear: Hear sits under the slug as a slim bar. */
+.focus-layout .glyph-choices .choice-cell { grid-template-rows: auto 44px; gap: 6px; }
+.focus-layout .glyph-choices .choice-cell > .choice { padding-right: 18px; }
+.focus-layout .choice-hear {
+  position: absolute; top: 50%; right: 10px; translate: 0 -50%; display: grid; place-items: center; width: 44px; height: 44px;
+  border-radius: 4px; color: var(--p-ink); background: rgb(var(--p-white) / .55); border: 1.5px solid rgb(var(--p-ink-rgb) / .25);
+}
+.focus-layout .glyph-choices .choice-hear { position: static; translate: none; width: 100%; height: 44px; }
+.focus-layout .choice-hear.is-playing { color: var(--p-hue); border-color: var(--p-hue); }
+.focus-layout .choice-hear:focus-visible { outline: 3px solid var(--p-hue); outline-offset: 2px; }
+/* The finish: what to come back to, and the button to do it now. Part 1 done uses the same print. */
+.focus-layout .come-back { display: grid; justify-items: center; gap: 10px; margin: 14px 0; }
+.focus-layout .come-back p { margin: 0; font: 400 20px / 1.45 var(--p-latin); color: var(--p-ink); }
+.focus-layout .come-back [lang] { font: 600 24px var(--p-han); letter-spacing: .08em; }
+.focus-layout .come-back .muted, .focus-layout :is(.lesson-done, .level-up) > .muted { font-size: 18px; color: var(--p-ink-2); }
+.focus-layout :is(.lesson-done, .level-up, .come-back) .button.secondary {
+  background: transparent; color: var(--p-ink); border: 1.5px solid rgb(var(--p-ink-rgb) / .35); box-shadow: none; min-height: 56px;
+}
+.focus-layout .part-break p { font: 400 20px / 1.45 var(--p-latin); color: var(--p-ink); }
+.focus-layout .part-break-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
+/* One tap: no button in the footer, so its hint takes the row. */
+.focus-layout .exercise-footer.is-tap:not(.is-right):not(.is-wrong) .verdict { flex: 1 1 100%; }
+@media (max-width: 899px) {
+  .focus-layout .exercise-footer.is-tap:not(.is-right):not(.is-wrong) .verdict { flex: 1 1 100%; }
+  .focus-layout .exercise-footer.is-tap .footer-hint { display: inline; }
+  .focus-layout .exercise > .recall-entry { padding-left: 18px; padding-right: 18px; }
+  .focus-layout .tone-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .focus-layout .tone-key { min-height: 56px; }
+  .focus-layout .recall-field input { font-size: 20px; }
+  .focus-layout .choice-cell > .choice { padding-right: 60px; }
+  .focus-layout .part-break-actions .button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus-layout .tone-key:not(:disabled):active { transform: none; }
+}
+/* The in-context notice prints in ink on the proof (the v2 phrase colours were set for the night). */
+/* Reading cards and in-context steps: the word and its example print in ink on paper (part B walk, 26 Dec: they were near-white). */
+.focus-layout .exercise:is(.kind-incontext, .kind-notice) :is(.phrase .hanzi, .gx-zh) { color: var(--p-ink); }
+/* The finish heading is a sentence, never a banner or an eyebrow (DESIGN.md: no eyebrow labels); v2's caps came from mascot.css. */
+.focus-layout .level-up h1 { text-transform: none; letter-spacing: -.01em; }
+
+/* ---------- Lesson recall review fixes (26 Dec) ---------- */
+/* 1. The finish in one view: Sayo and the seal on the left, the words and both next steps on the right. */
+.focus-layout .print-split .print-side, .focus-layout .print-split .print-main { display: grid; justify-items: center; gap: 14px; min-width: 0; }
+.focus-layout .print-split :is(h1, p) { margin: 0; }
+@media (min-width: 900px) {
+  .focus-layout .print-split {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: stretch;
+    column-gap: calc(48 * var(--u)); max-width: calc(1080 * var(--u)); padding: calc(32 * var(--u)) calc(48 * var(--u)); text-align: left;
+  }
+  .focus-layout .print-split .print-main { justify-items: start; align-content: center; }
+  .focus-layout .print-split .print-main .done-glyphs, .focus-layout .print-split .come-back { justify-content: start; justify-items: start; }
+  .focus-layout .print-split .come-back { margin: 4px 0; }
+  .focus-layout .print-split .part-break-actions { justify-content: start; }
+  .focus-layout .level-up.print-split h1 { font-size: calc(34 * var(--u)); }
+  .focus-layout .level-up .level-mission { max-width: 30ch; }
+}
+/* Short desktop windows: Sayo and the seal shrink so the side column fits beside the words. */
+@media (min-width: 900px) and (max-height: 820px) {
+  .focus-layout .print-split .print-side { gap: 10px; }
+  .focus-layout .print-split .print-side .mascot { width: 150px !important; height: auto; }
+  .focus-layout .level-up .level-badge { width: 104px; height: 104px; }
+  .focus-layout .level-up .level-number { font-size: 46px; }
+}
+/* The come-back list never splits across lines. */
+.focus-layout .come-back [lang] { white-space: nowrap; }
+.focus-layout .level-up .level-tally { font: 400 20px / 1.45 var(--p-latin); color: var(--p-ink-2); }
+.focus-layout .level-up .level-streak { margin: 0; }
+/* The streak runner sits beside its count at its own size (v2 sized every finish mascot at 200px). */
+.focus-layout .level-up .level-streak .mascot { width: 44px !important; height: auto; --mascot-size: 44px; }
+@media (max-width: 899px) {
+  .focus-layout .print-split { padding: 16px 16px 20px; gap: 12px; }
+  /* Phone: Sayo, her line and the seal share one row; the glyphs set smaller. */
+  .focus-layout .print-split .print-side { grid-auto-flow: column; align-items: center; justify-content: center; gap: 10px; }
+  .focus-layout .print-split .print-side .mo-says { flex-direction: row; align-items: center; gap: 8px; }
+  .focus-layout .print-split .print-side .mo-says .mascot { width: 84px !important; height: auto; --mascot-size: 84px; }
+  .focus-layout .print-split .print-side .mo-bubble { max-width: 150px; padding: 8px 10px; border-radius: 12px; }
+  .focus-layout .print-split .print-side .mo-bubble::after { display: none; }
+  .focus-layout .print-split .print-side .mo-zh { font-size: 18px; }
+  .focus-layout .print-split .print-side .mo-voice-hint { display: none; }
+  .focus-layout .level-up .level-badge { width: 84px; height: 84px; flex: none; }
+  .focus-layout .level-up .level-number { font-size: 40px; }
+  .focus-layout .level-up .level-word { font-size: 14px; }
+  .focus-layout .print-split h1 { font-size: 26px; line-height: 1.2; }
+  .focus-layout .level-up .level-mission { font-size: 22px; }
+  .focus-layout .print-split .done-glyphs { font-size: 26px; gap: 2px 8px; margin: 0; }
+  .focus-layout .print-split .come-back { margin: 0; gap: 8px; justify-self: stretch; }
+  .focus-layout .print-split .come-back p { font-size: 18px; }
+  .focus-layout .print-split .come-back [lang] { font-size: 22px; }
+  .focus-layout .print-split :is(.come-back .button, .print-main > .button) { width: 100%; justify-content: center; }
+  .focus-layout .print-split .print-recap { margin: 0; }
+  .focus-layout .print-split .press-seal { width: 48px; height: 48px; font-size: 22px; }
+}
+/* A quieter finish: no glow ring pulse, the badge set flat. */
+.focus-layout .level-up.is-quiet .level-badge { box-shadow: inset 0 0 0 3px var(--p-hue); }
+/* 3. Text choices on the phone: one column, each slug as tall as its words. */
+@media (max-width: 899px) {
+  .focus-layout .choices:not(.glyph-choices) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .focus-layout .choices:not(.glyph-choices) .choice { height: auto; min-height: 56px; max-height: none; padding-block: 10px; line-height: 1.3; }
+}
+/* 4. In context: the sentence, its reveal under it, the word's blocks beside it. */
+.focus-layout .incontext { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: center; justify-self: stretch; width: 100%; margin: 0 0 8px; }
+.focus-layout .incontext.is-revealed { grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; }
+.focus-layout .incontext .incontext-cue { margin: 0; text-align: left; }
+.focus-layout .incontext-line { text-align: left; min-width: 0; }
+.focus-layout .incontext-gloss { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0 0; }
+.focus-layout .incontext-gloss .pinyin { font-size: 20px; }
+.focus-layout .incontext-en { font: 400 20px / 1.4 var(--p-latin); color: var(--p-ink); }
+.focus-layout .incontext-word { display: grid; justify-items: center; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 4px; background: rgb(var(--p-white) / .55); }
+.focus-layout .incontext-blocks { display: flex; gap: 6px; }
+.focus-layout .incontext-blocks .type-block { width: 64px; }
+.focus-layout .incontext-word figcaption { display: grid; justify-items: center; font: 400 18px var(--p-latin); color: var(--p-ink); }
+.focus-layout .incontext-word .py { font: 600 18px var(--p-py); color: var(--p-sound); }
+.focus-layout .exercise.kind-incontext .exercise-support .teaching-note { margin-top: 4px; }
+@media (max-width: 899px) {
+  .focus-layout .incontext.is-revealed { column-gap: 12px; }
+  .focus-layout .incontext-blocks .type-block { width: 48px; }
+  .focus-layout .incontext-gloss .pinyin, .focus-layout .incontext-en { font-size: 18px; }
+}
+@media (max-width: 599px) {
+  /* Phone: the sentence keeps the full width; the word's block prints as one row under its gloss, never a column beside it. */
+  .focus-layout .incontext.is-revealed { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+  .focus-layout .incontext-word { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: 12px; padding: 8px 12px; }
+  .focus-layout .incontext-word figcaption { justify-items: start; text-align: left; }
+}
+/* 5. A typed or built miss sets the answer as type blocks; "You typed" reads as a Latin sentence. */
+.focus-layout .press-answer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0; }
+.focus-layout .press-answer figure { margin: 0; display: grid; justify-items: center; gap: 6px; padding: 8px; border-radius: 4px; background: rgb(var(--p-white) / .55); }
+.focus-layout .press-answer figure.is-whole { flex: 1 1 240px; grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: 14px; }
+.focus-layout .press-answer .type-block { width: 56px; }
+.focus-layout .press-answer figcaption { font: 400 18px / 1.45 var(--p-latin); color: var(--p-ink); min-width: 0; }
+.focus-layout .press-answer figcaption b { display: block; font: 600 16px var(--p-latin); color: var(--p-ink-2); }
+.focus-layout .press-answer figcaption [lang="zh-CN"] { font: 600 20px var(--p-han); }
+.focus-layout .press-answer .py { font: 600 18px var(--p-py); color: var(--p-sound); }
+.focus-layout .press-answer .audio-control { display: inline-flex; vertical-align: middle; margin-left: 4px; }
+.focus-layout .press-part { display: inline-flex; align-items: center; gap: 10px; }
+.focus-layout .press-join { font: 600 24px var(--p-latin); color: var(--p-ink-2); }
+.focus-layout .recall-yours { display: block; font: 400 20px / 1.45 var(--p-latin); color: var(--p-ink); }
+.focus-layout .recall-yours [lang="zh-CN"] { font-family: var(--p-han); font-weight: 600; }
+.focus-layout .recall-yours [lang="zh-Latn-pinyin"] { font-family: var(--p-py); font-weight: 600; }
+.focus-layout .recall-yours [lang="en"] { font-family: var(--p-latin); }
+/* 9. Hear on a character slug: a 44px chip in the slug's corner, not a second row of bars. */
+.focus-layout .glyph-choices .choice-cell { grid-template-rows: auto; gap: 0; }
+.focus-layout .glyph-choices .choice-hear { position: absolute; top: 6px; right: 6px; translate: none; width: 44px; height: 44px; z-index: 1; }
+/* 10. Tone keys before letters: still readable, and the label says why they wait. */
+.focus-layout .tone-key:disabled { opacity: .7; }
+/* 11. Sayo's Chinese line never leaves one character alone; pinyin syllables stay whole. */
+.focus-layout .mo-bubble .mo-zh, .press-today .mo-bubble .mo-zh { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+.focus-layout .mo-bubble .mo-py > span { white-space: nowrap; }
+.focus-layout .mo-bubble .mo-py { text-wrap: balance; }
+/* 12. Phone: Check and Continue share the field's and the card's left edge. */
+@media (max-width: 899px) {
+  .focus-layout .exercise-footer > .button { margin-left: 0; flex: 1 1 100%; justify-content: center; }
+}
+/* Square slugs on desktop: the glyph sits below the Hear chip, never under it. */
+@media (min-width: 900px) {
+  .focus-layout .glyph-choices .choice-cell .choice .stroke-glyph { width: 56px; height: 56px; margin: 36px 0 0; }
+}
+/* Build tiles press like the tone keys. */
+.focus-layout :is(.build-assembly, .build-bank) button { transition: transform 160ms var(--p-e), opacity 160ms var(--p-e); }
+.focus-layout :is(.build-assembly, .build-bank) button:not(:disabled):active { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .focus-layout :is(.build-assembly, .build-bank) button:not(:disabled):active { transform: none; }
+}
+
+/* ---------- Polish (26 Dec) ---------- */
+/* A miss's main fact reads at the verdict's own reading size, in ink: v2's `.verdict-text > span` (18px, ink-2) set it under the evidence line. */
+.focus-layout .verdict-text > .press-why { font-size: 20px; line-height: 1.45; color: var(--p-ink); }
+/* A glyph slug with a Hear chip: the right mark sits in the slug's free bottom corner, never under the chip. */
+.focus-layout .glyph-choices .choice-cell .choice-mark { top: auto; bottom: 10px; right: 10px; }
+/* Large windows: the miss pair and the typed answer print at DESIGN.md's equal 96px blocks. */
+@media (min-width: 1600px) and (min-height: 860px) {
+  .focus-layout :is(.press-compare, .press-answer) .type-block { width: 96px; }
+}
+/* Short windows and phones: once an in-context verdict pins, the faded choices fold away, so your pick and the answer
+   both stay above the verdict (a review found the right answer half under it at 1366x650). Taller windows keep DESIGN.md's 0.3 fade. */
+@media (max-height: 760px), (max-width: 599px) {
+  .focus-layout .exercise.kind-incontext .choices .choice.dim { display: none; }
+}
+/* Audit (card-in-card): inside a printed verdict the type blocks stand on the verdict itself, with no
+   second plate around each one. One containment layer: the proof card, then the verdict. */
+.focus-layout .verdict :is(.press-compare, .press-answer) figure { background: none; padding: 0; }

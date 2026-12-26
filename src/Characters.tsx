@@ -21,6 +21,8 @@ import { moLines } from "./Mascot";
 import { playFlight, rememberFlight } from "./motion";
 import type { Memory, Profile } from "./types";
 import { useSpeech } from "./useSpeech";
+import type { CharStatus } from "./learning";
+import { CAN_READ_FROZEN_ID, statusFor } from "./can-read";
 
 const reduceMotion = () =>
   typeof matchMedia !== "undefined" &&
@@ -227,7 +229,7 @@ export function CharacterAnatomy({
   );
 }
 
-export type CharStatus = "new" | "met" | "recognised" | "secure";
+export type { CharStatus };
 /** The one set of words every page uses for a character's status (Read, the wall, Progress, the seal book). */
 export const STATUS_WORD: Record<CharStatus, string> = {
   new: "Not met yet",
@@ -235,15 +237,23 @@ export const STATUS_WORD: Record<CharStatus, string> = {
   recognised: "Can read",
   secure: "Know well",
 };
-export function charStatus(memory: Memory | undefined, met: boolean): CharStatus {
-  if (memory && memory.successes > 0 && memory.card.state !== 3)
-    return memory.card.reps >= 3 && memory.card.stability >= 3
-      ? "secure"
-      : "recognised";
-  return met || memory ? "met" : "new";
+/**
+ * A character's status: "Can read" needs the meaning and the
+ * sound, or a review. Characters he could already read before the change keep
+ * the old rule (`frozen`), so nothing he sees is taken away.
+ */
+export function charStatus(
+  reading: Memory | undefined,
+  listening: Memory | undefined,
+  met: boolean,
+  frozen = false,
+): CharStatus {
+  return statusFor(reading, listening, met, frozen);
 }
 export function useCharacterStatus() {
-  const memories = useLiveQuery(() => db.memories.where("modality").equals("reading").toArray()) ?? [];
+  const memories =
+    useLiveQuery(() => db.memories.where("phraseId").startsWith("c:").toArray()) ?? [];
+  const frozen = useLiveQuery(() => db.meta.get(CAN_READ_FROZEN_ID).then((row) => row?.phraseIds.join("|") ?? ""), [], "");
   const met = useLiveQuery(async () => {
     const ids = new Set<string>();
     await db.attempts
@@ -255,11 +265,16 @@ export function useCharacterStatus() {
     return ids;
   }) ?? new Set<string>();
   return useMemo(() => {
-    const byId = new Map(memories.map((m) => [m.phraseId, m]));
+    const reading = new Map(memories.filter((m) => m.modality === "reading").map((m) => [m.phraseId, m]));
+    const listening = new Map(memories.filter((m) => m.modality === "listening").map((m) => [m.phraseId, m]));
+    const kept = new Set(frozen ? frozen.split("|") : []);
     return Object.fromEntries(
-      characters.map((c) => [c.hanzi, charStatus(byId.get(c.id), met.has(c.id))]),
+      characters.map((c) => [
+        c.hanzi,
+        charStatus(reading.get(c.id), listening.get(c.id), met.has(c.id), kept.has(c.id)),
+      ]),
     ) as Record<string, CharStatus>;
-  }, [memories, met]);
+  }, [memories, met, frozen]);
 }
 export const knownSet = (status: Record<string, CharStatus>) =>
   new Set(

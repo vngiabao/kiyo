@@ -4,10 +4,12 @@ import { E, gsap, reducedMotion, startedByKey, useGSAP } from "./motion";
 import { StrokeGlyph } from "./StrokeGlyph";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db";
-import { phraseById, lessons, reviewTaskFor } from "./content";
+import { phraseById, lessons } from "./content";
 import { ExerciseView } from "./LessonPlayer";
 import { AudioButton, Arrow, ToneCurve, Recorder } from "./components";
-import type { Profile, Exercise, Memory } from "./types";
+import type { Profile } from "./types";
+import { reviewItemsFor, type ReviewItem } from "./learning";
+import { reviewExerciseFor } from "./player-rules";
 import { MoSays } from "./Mascot";
 import { ReadingDrill } from "./ReadingDrill";
 
@@ -25,7 +27,7 @@ export function Review({
   profile: Profile;
   onLearn: () => void;
 }) {
-  const [queue, setQueue] = useState<Memory[] | null>(null),
+  const [queue, setQueue] = useState<ReviewItem[] | null>(null),
     [position, setPosition] = useState(0);
   const memories = useLiveQuery(() => db.memories.toArray()) ?? [];
   const mistakes = useLiveQuery(() => db.mistakes.toArray()) ?? [];
@@ -35,36 +37,8 @@ export function Review({
       !["conversation", "speaking", "recall", "media"].includes(m.modality),
   );
   if (queue && position < queue.length) {
-    const m = queue[position],
-      p = phraseById[m.phraseId];
-    const alternatives = Object.values(phraseById)
-      .filter((v) => v.id !== p.id && v.topic === p.topic)
-      .slice(0, 2);
-    if (alternatives.length < 2)
-      alternatives.push(phraseById.good, phraseById.bye);
-    const choices = [
-      ...new Set([...alternatives.map((v) => v.meaning), p.meaning]),
-    ];
-    // Bring back a real task (the one you missed, or a fresh sentence with the same phrase).
-    const task = reviewTaskFor(m, mistakes.find((x) => x.id === m.id)?.context);
-    const e: Exercise = task ? { ...task, id: `review:${task.id}:${m.due}` } : {
-      id: `review:${m.id}:${m.due}`,
-      kind: ["listening", "media", "tone"].includes(m.modality)
-        ? "choice"
-        : m.modality === "typing"
-          ? "dictation"
-          : "read",
-      phraseId: p.id,
-      prompt:
-        m.modality === "typing"
-          ? "Type what you hear."
-          : ["listening", "media", "tone"].includes(m.modality)
-            ? "What do you hear?"
-            : "What does this mean?",
-      modality: m.modality,
-      choices,
-      correct: m.modality === "typing" ? p.hanzi : p.meaning,
-    };
+    // A due memory, or a character's other skill asked for the first time.
+    const e = reviewExerciseFor(queue[position], mistakes);
     return (
       <div className="room-paper review-exercise">
         <div className="section-heading">
@@ -90,7 +64,7 @@ export function Review({
         <Check size={40} />
         <h1>You brought it back.</h1>
         <p>
-          {queue.length} memories revisited. Your next review dates follow your
+          {queue.length} {queue.length === 1 ? "memory" : "memories"} revisited. Your next review dates follow your
           answers.
         </p>
         <button
@@ -109,7 +83,7 @@ export function Review({
     <>
       <div className="page-head">
         <h1>Bring it back.</h1>
-        <p>Remember the sound. Retrieve the meaning. Give it time to stay.</p>
+        <p>See it, say what it means. A little gap helps it stick.</p>
       </div>
       <div className="room-paper review-desk">
         <section className="correction-slip">
@@ -129,13 +103,13 @@ export function Review({
           <p>
             {due.length
               ? "Each listening, reading, and typing memory has its own schedule."
-              : "New phrases join your review after an unaided exercise. Come back when they’re due."}
+              : "Words from your lessons come back here when it’s time to try them again."}
           </p>
           <button
             className="button"
             onClick={() =>
               due.length
-                ? (setQueue(due.slice(0, 20)), setPosition(0))
+                ? (setQueue(reviewItemsFor(due, memories).slice(0, 20)), setPosition(0))
                 : onLearn()
             }
           >

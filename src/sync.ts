@@ -1,5 +1,5 @@
 import { liveQuery } from "dexie";
-import { db, defaultProfile } from "./db";
+import { db, defaultProfile, refreshFrozenCanRead } from "./db";
 import { authConfigured, currentAccount, supabase } from "./auth";
 import type { Account } from "./types";
 import { verifyCloudConnection } from "./cloud-connection";
@@ -347,6 +347,8 @@ async function performSync(resume: boolean) {
           await db.memories.bulkPut(fresh.memories);
           await db.mistakes.clear();
           await db.mistakes.bulkPut(fresh.mistakes);
+          // The frozen "Can read" set isn't synced: grow it from the pulled answers.
+          await refreshFrozenCanRead();
           if (fresh.profile)
             await db.profiles.put({
               ...((await db.profiles.get("learner")) ?? defaultProfile),

@@ -14,6 +14,7 @@ import type {
 import { updateMemory } from "./learning";
 import { phraseById } from "./content";
 import { profileFields, type SyncState } from "./sync-model";
+import { CAN_READ_FROZEN_ID, frozenCanReadIds, nextFrozen, type MetaRow } from "./can-read";
 const profileWriter = crypto.randomUUID();
 class LearningDB extends Dexie {
   profiles!: EntityTable<Profile, "id">;
@@ -27,6 +28,7 @@ class LearningDB extends Dexie {
   watchLog!: EntityTable<WatchLog, "id">;
   personalWords!: EntityTable<PersonalWord, "id">;
   readingSpeed!: EntityTable<ReadingSpeed, "id">;
+  meta!: EntityTable<MetaRow, "id">;
   constructor() {
     super("tingjian-v1");
     this.version(1).stores({
@@ -42,6 +44,25 @@ class LearningDB extends Dexie {
     this.version(3).stores({ savedLines: "id,at", watchLog: "id,at" });
     // Dictionary words you saved, and timed-reading drill sessions (additive).
     this.version(4).stores({ personalWords: "id,at", readingSpeed: "id,at" });
+    // Lesson recall: small app facts (additive). On the first open after the change, freeze the
+    // characters that showed "Can read" under the old rule, so the new rule never lowers that count.
+    this.version(5)
+      .stores({ meta: "id" })
+      .upgrade(async (tx) => {
+        const reading = await tx.table("memories").where("modality").equals("reading").toArray();
+        const attempts = await tx.table("attempts").toArray();
+        const phraseIds = nextFrozen(frozenCanReadIds(reading), attempts, reading);
+        await tx.table("meta").put({ id: CAN_READ_FROZEN_ID, phraseIds, at: Date.now() });
+      });
+    // A database made fresh at this version runs no upgrade: give it the row on
+    // open, derived from whatever answers it holds. Sticky, so every reopen checks again.
+    this.on(
+      "ready",
+      async (vip) => {
+        if (!(await vip.table("meta").get(CAN_READ_FROZEN_ID))) await refreshFrozenCanRead(vip as LearningDB);
+      },
+      true,
+    );
     this.profiles.hook("creating", (_key, profile, tx) => {
       if ((tx as typeof tx & { fromCloud?: boolean }).fromCloud) return;
       profile.updatedAt = Date.now();
@@ -55,6 +76,23 @@ class LearningDB extends Dexie {
   }
 }
 export const db = new LearningDB();
+/**
+ * Grow the frozen "Can read" set from the answers on this device. Runs on a
+ * fresh database's first open, after every sync pull and after a restore, inside
+ * their transaction when there is one. Never removes a character.
+ */
+export async function refreshFrozenCanRead(target: LearningDB = db) {
+  await target.transaction("rw", target.meta, target.attempts, target.memories, async () => {
+    const [row, attempts, reading] = await Promise.all([
+      target.meta.get(CAN_READ_FROZEN_ID),
+      target.attempts.toArray(),
+      target.memories.where("modality").equals("reading").toArray(),
+    ]);
+    const phraseIds = nextFrozen(row?.phraseIds, attempts, reading);
+    if (row && phraseIds.length === row.phraseIds.length) return;
+    await target.meta.put({ id: CAN_READ_FROZEN_ID, phraseIds, at: row?.at ?? Date.now() });
+  });
+}
 export const defaultProfile: Profile = {
   id: "learner",
   name: "",
@@ -107,7 +145,7 @@ export async function saveAttempt(
 export async function exportRecord() {
   // Load the separate exam notebook only when exporting, not on every lesson.
   const { exportHsk } = await import("./hsk-db");
-  const [profiles, attempts, memories, mistakes, sessions, drafts, savedLines, watchLog, personalWords, readingSpeed] =
+  const [profiles, attempts, memories, mistakes, sessions, drafts, savedLines, watchLog, personalWords, readingSpeed, meta] =
     await Promise.all([
       db.profiles.toArray(),
       db.attempts.toArray(),
@@ -119,6 +157,7 @@ export async function exportRecord() {
       db.watchLog.toArray(),
       db.personalWords.toArray(),
       db.readingSpeed.toArray(),
+      db.meta.toArray(),
     ]);
   return {
     schemaVersion: 1,
@@ -133,6 +172,7 @@ export async function exportRecord() {
     watchLog,
     personalWords,
     readingSpeed,
+    meta,
     hskNotebook: await exportHsk(),
   };
 }
@@ -256,7 +296,18 @@ export async function importRecord(raw: unknown) {
       !Number.isInteger(d.step) ||
       d.step < 0 ||
       d.step > 1000 ||
-      !finite(d.updatedAt)
+      !finite(d.updatedAt) ||
+      (d.stepId !== undefined && (typeof d.stepId !== "string" || d.stepId.length > 200)) ||
+      (d.helped !== undefined &&
+        (!Array.isArray(d.helped) || d.helped.length > 200 || d.helped.some((x) => typeof x !== "string" || x.length > 200))) ||
+      (d.outcomes !== undefined &&
+        (!d.outcomes ||
+          typeof d.outcomes !== "object" ||
+          Array.isArray(d.outcomes) ||
+          Object.keys(d.outcomes).length > 1000 ||
+          Object.entries(d.outcomes).some(
+            ([k, v]) => k.length > 200 || !["proven", "helped", "missed"].includes(v as string),
+          )))
     )
       throw new Error("A saved lesson is invalid.");
   for (const m of data.mistakes)
@@ -295,7 +346,27 @@ export async function importRecord(raw: unknown) {
   for (const s of readingSpeed)
     if (typeof s.id !== "string" || ![s.at, s.startRate, s.endRate, s.lines, s.correct].every(finite))
       throw new Error("A reading-speed session is invalid.");
+  // The frozen "Can read" set: the backup's own row, or (an older backup) the old rule over its memories.
+  const metaIn = Array.isArray(r.meta) ? (r.meta as MetaRow[]) : [];
+  if (metaIn.length > 100) throw new Error("The backup is incomplete or too large.");
+  for (const row of metaIn)
+    if (
+      typeof row.id !== "string" ||
+      !Array.isArray(row.phraseIds) ||
+      row.phraseIds.length > 100000 ||
+      row.phraseIds.some((id) => typeof id !== "string") ||
+      !finite(row.at)
+    )
+      throw new Error("A saved app fact is invalid.");
+  const frozenIn = metaIn.find((row) => row.id === CAN_READ_FROZEN_ID)?.phraseIds ?? frozenCanReadIds(data.memories);
   await db.transaction("rw", db.tables, async () => {
+    const had = await db.meta.get(CAN_READ_FROZEN_ID);
+    await db.meta.bulkPut(metaIn.filter((row) => row.id !== CAN_READ_FROZEN_ID));
+    await db.meta.put({
+      id: CAN_READ_FROZEN_ID,
+      phraseIds: [...new Set([...(had?.phraseIds ?? []), ...frozenIn])].sort(),
+      at: had?.at ?? Date.now(),
+    });
     await db.personalWords.bulkPut(personalWords);
     await db.readingSpeed.bulkPut(readingSpeed);
     await db.savedLines.bulkPut(savedLines);
@@ -306,6 +377,7 @@ export async function importRecord(raw: unknown) {
     await db.mistakes.bulkPut(data.mistakes);
     await db.sessions.bulkPut(data.sessions);
     await db.drafts.bulkPut(data.drafts);
+    await refreshFrozenCanRead();
   });
   if (hsk) await hsk.importHsk(r.hskNotebook);
 }

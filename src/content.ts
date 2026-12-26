@@ -2,6 +2,7 @@ import type { Phrase, Lesson, Provenance, Exercise, Task } from "./types";
 import { lessonTasks } from "./tasks";
 import { characters, readingLessons, charByHanzi, isHan, registerWordHelp } from "./hanzi";
 import { wordSpeech } from "./word-speech";
+import { acceptedMeanings, isTypeableMeaning } from "./typed-answer";
 import { compiledPacks } from "./pack-content";
 import type { CompiledGrammar, CompiledScenario, PackPragmatics } from "./packs";
 export { characters, readingLessons, charByHanzi } from "./hanzi";
@@ -1281,78 +1282,192 @@ export function charactersThrough(lessonId: string) {
 }
 const rotate = <T,>(list: T[], by: number) =>
   list.map((_, i) => list[(i + by) % list.length]);
+/** A character's folded meanings, and other taught characters' meanings it must not be mistaken for. */
+export function meaningKeys(hanzi: string, lessonId: string) {
+  const accept = acceptedMeanings(charByHanzi[hanzi].meaning, hanzi);
+  const own = new Set(accept);
+  const reject = [
+    ...new Set(
+      [...charactersThrough(lessonId)]
+        .filter((h) => h !== hanzi && charByHanzi[h])
+        .flatMap((h) => acceptedMeanings(charByHanzi[h].meaning, h)),
+    ),
+  ].filter((f) => !own.has(f));
+  return { accept, reject };
+}
 /**
- * Meet each character, then check it soon after (char → meaning), with
- * reverse recognition (meaning → char) and component spotting interleaved.
- * Closes on real words built only from characters already met.
+ * The parts to tap, in order, when a character can be built from them: two or
+ * more parts that each have a form, none of them reshaped or reduced.
+ */
+export function buildForms(hanzi: string): string[] | null {
+  const c = charByHanzi[hanzi];
+  if (!c) return null;
+  const parts = c.parts.filter((p) => p.role !== "whole");
+  if (parts.length < 2 || parts.length !== c.parts.length) return null;
+  if (parts.some((p) => !p.form || /reshaped|reduced|simplified/.test(p.gloss))) return null;
+  return parts.map((p) => p.form);
+}
+const NUMERALS = "一二三四五六七八九十";
+/** A look-alike named in the course's own notes ("Compare 人", "mirror of 上"). */
+function lookAlikeOf(hanzi: string): string | null {
+  const m = /Compare (\p{Script=Han})|mirror of (\p{Script=Han})/u.exec(charByHanzi[hanzi]?.note ?? "");
+  return m ? (m[1] ?? m[2]) : null;
+}
+type AskForm = "meaning" | "pinyin" | "build" | "count" | "pick";
+/**
+ * One question about a character. `pool` is the characters met by now, nearest
+ * first where it matters, for choices and build distractors.
+ */
+function characterAsk(lessonId: string, hanzi: string, form: AskForm, pool: string[], seed: number): Exercise {
+  const c = charByHanzi[hanzi];
+  const phraseId = `c:${hanzi}`,
+    base = `${lessonId}-${phraseId}`;
+  if (form === "meaning")
+    return {
+      id: `${base}-meaning`,
+      kind: "typemeaning",
+      phraseId,
+      prompt: "What does this mean?",
+      modality: "reading",
+      correct: c.meaning,
+      ...meaningKeys(hanzi, lessonId),
+    };
+  if (form === "pinyin")
+    return { id: `${base}-pinyin`, kind: "typepinyin", phraseId, prompt: "How do you say it?", modality: "listening", correct: c.pinyin };
+  if (form === "build") {
+    const forms = buildForms(hanzi)!;
+    const own = new Set(forms);
+    const taught = [...charactersThrough(lessonId)];
+    const spare = [...new Set(taught.flatMap((h) => charByHanzi[h]?.parts.map((p) => p.form) ?? []))].filter(
+      (f) => f && !own.has(f) && !/[a-z]/i.test(f),
+    );
+    const extra = Math.min(3, Math.max(2, 5 - forms.length));
+    const distractors = rotate(spare, seed).slice(0, extra);
+    return {
+      id: `${base}-build`,
+      kind: "build",
+      phraseId,
+      prompt: `Build the character for “${c.meaning}”.`,
+      modality: "reading",
+      tokens: scramble([...forms, ...distractors]),
+      correct: forms.join(""),
+    };
+  }
+  if (form === "count") {
+    const others = pool.filter((h) => h !== hanzi && NUMERALS.includes(h));
+    const near = others
+      .map((h) => ({ h, d: Math.abs(NUMERALS.indexOf(h) - NUMERALS.indexOf(hanzi)) }))
+      .sort((a, b) => a.d - b.d || NUMERALS.indexOf(a.h) - NUMERALS.indexOf(b.h))
+      .slice(0, 3)
+      .map((x) => x.h);
+    const choices = [...near];
+    choices.splice(seed % (near.length + 1), 0, hanzi);
+    return {
+      id: `${base}-count`,
+      kind: "count",
+      phraseId,
+      prompt: "How many dots?",
+      cue: String(NUMERALS.indexOf(hanzi) + 1),
+      modality: "reading",
+      choices,
+      correct: hanzi,
+    };
+  }
+  const partner = lookAlikeOf(hanzi);
+  const first = partner && pool.includes(partner) ? [partner] : [];
+  const others = rotate(
+    pool.filter((h) => h !== hanzi && !first.includes(h)),
+    seed,
+  ).slice(0, 3 - first.length);
+  const choices = [...first, ...others];
+  choices.splice(seed % (choices.length + 1), 0, hanzi);
+  return {
+    id: `${base}-pick`,
+    kind: "pick",
+    phraseId,
+    prompt: `Which one means “${c.meaning}”?`,
+    modality: "reading",
+    choices,
+    correct: hanzi,
+  };
+}
+const askFormOf = (e: Exercise): AskForm | null =>
+  ({ typemeaning: "meaning", typepinyin: "pinyin", build: "build", count: "count", pick: "pick", glyph: "meaning" } as Record<string, AskForm>)[e.kind] ?? null;
+/**
+ * The return near the end of a lesson for a character missed (or answered with
+ * help) on its first ask. Always a different form from the first ask.
+ */
+export function returnStepFor(first: Exercise): Exercise {
+  const hanzi = first.phraseId.slice(2);
+  const lessonId = first.id.slice(0, first.id.indexOf(`-${first.phraseId}-`));
+  const c = charByHanzi[hanzi];
+  const typeable = isTypeableMeaning(c.meaning);
+  const buildable = readingLessons.findIndex((l) => l.id === lessonId) >= 1 && !!buildForms(hanzi);
+  const was = askFormOf(first);
+  const form: AskForm =
+    was === "meaning"
+      ? "pinyin"
+      : was === "pinyin"
+        ? typeable ? "meaning" : buildable ? "build" : "pick"
+        : typeable ? "meaning" : "pinyin";
+  const pool = [...charactersThrough(lessonId)];
+  const ask = characterAsk(lessonId, hanzi, form, pool, first.id.length);
+  return { ...ask, id: `${first.id}-again`, returnOf: first.id };
+}
+/**
+ * Meet each character; ask about it once, one or two steps later, so it comes
+ * from memory: M1 M2 Q1 M3 Q2 … Mn Qn-1 Qn. Most asks are typed (meaning, or
+ * pinyin with tone keys); from lesson 2, some are built from parts. Counting
+ * lessons keep a few dot counts, and look-alikes from the notes get a pick.
+ * Misses come back after the last ask (see lesson-flow.ts planSteps). Closes on
+ * real words built only from characters already met.
  */
 function characterExercisesFor(lesson: Lesson): Exercise[] {
   const ids = lesson.phrases,
+    n = ids.length,
     steps: Exercise[] = [];
-  const glyph = (i: number): Exercise => {
-    const id = ids[i],
-      others = rotate(
-        ids.filter((x) => x !== id),
-        i,
-      ).slice(0, 3);
-    const choices = others.map((x) => phraseById[x].meaning);
-    choices.splice(i % 4, 0, phraseById[id].meaning);
-    return {
-      id: `${lesson.id}-${id}-glyph`,
-      kind: "glyph",
-      phraseId: id,
-      prompt: "What does this mean?",
-      modality: "reading",
-      choices,
-      correct: phraseById[id].meaning,
-    };
-  };
-  const pick = (i: number): Exercise => {
-    const id = ids[i],
-      others = rotate(
-        ids.filter((x) => x !== id),
-        i + 2,
-      ).slice(0, 3);
-    const choices = others.map((x) => phraseById[x].hanzi);
-    choices.splice((i + 1) % 4, 0, phraseById[id].hanzi);
-    return {
-      id: `${lesson.id}-${id}-pick`,
-      kind: "pick",
-      phraseId: id,
-      prompt: `Which one means “${phraseById[id].meaning}”?`,
-      modality: "reading",
-      choices,
-      correct: phraseById[id].hanzi,
-    };
-  };
-  const spot = (upTo: number): Exercise | null => {
-    for (const id of ids.slice(0, upTo + 1)) {
-      const c = charByHanzi[id.slice(2)];
-      for (const part of c.parts.filter(
-        (p) => p.role === "meaning" && !p.gloss.includes("reshaped"),
-      )) {
-        const without = ids.filter(
-          (x) =>
-            !charByHanzi[x.slice(2)].parts.some((p) => p.form === part.form) &&
-            x.slice(2) !== part.form,
-        );
-        if (without.length < 3) continue;
-        const choices = without.slice(0, 3).map((x) => x.slice(2));
-        choices.splice(1, 0, c.hanzi);
-        return {
-          id: `${lesson.id}-${id}-spot`,
-          kind: "spot",
-          phraseId: id,
-          prompt: `Which character contains ${part.form}?`,
-          cue: part.gloss,
-          modality: "reading",
-          choices,
-          correct: c.hanzi,
-        };
+  const hanziOf = (i: number) => ids[i].slice(2);
+  const lessonIndex = readingLessons.findIndex((l) => l.id === lesson.id);
+  const before = lessonIndex > 0 ? [...charactersThrough(readingLessons[lessonIndex - 1].id)] : [];
+  const isCounting = ids.every((id) => NUMERALS.includes(id.slice(2)));
+  const targets: Record<string, number> =
+    lessonIndex >= 1 ? { meaning: 0.4, pinyin: 0.35, build: 0.25 } : { meaning: 0.5, pinyin: 0.5 };
+  const used: Record<string, number> = { meaning: 0, pinyin: 0, build: 0 };
+  let typed = 0,
+    special = 0;
+  // Characters met by the time character i is asked (its ask follows the next meet).
+  const metAt = (i: number) => [...ids.slice(0, Math.min(i + 2, n)).map((x) => x.slice(2)), ...before];
+  const forms: AskForm[] = ids.map((_, i) => {
+    const h = hanziOf(i);
+    if (isCounting && i % 5 === 2) {
+      special++;
+      return "count";
+    }
+    const partner = lookAlikeOf(h);
+    if (partner && metAt(i).includes(partner) && special + 1 <= n * 0.25) {
+      special++;
+      return "pick";
+    }
+    const allowed = (["meaning", "pinyin", "build"] as const).filter(
+      (f) =>
+        f === "pinyin" ||
+        (f === "meaning" && isTypeableMeaning(charByHanzi[h].meaning)) ||
+        (f === "build" && lessonIndex >= 1 && !!buildForms(h)),
+    );
+    let best: AskForm = allowed[0],
+      gap = -Infinity;
+    for (const f of allowed) {
+      const d = (targets[f] ?? 0) * (typed + 1) - used[f];
+      if (d > gap + 1e-9) {
+        best = f;
+        gap = d;
       }
     }
-    return null;
-  };
+    used[best]++;
+    typed++;
+    return best;
+  });
+  const ask = (i: number) => characterAsk(lesson.id, hanziOf(i), forms[i], metAt(i), i);
   const meet = (i: number): Exercise => ({
     id: `${lesson.id}-${ids[i]}-meet`,
     kind: "meet",
@@ -1360,44 +1475,11 @@ function characterExercisesFor(lesson: Lesson): Exercise[] {
     prompt: "A new character",
     modality: "reading",
   });
-  // "How many?" — dots to numeral, for the counting lesson.
-  const numerals = "一二三四五六七八九十";
-  const isCounting = ids.every((id) => numerals.includes(id.slice(2)));
-  const count = (i: number): Exercise => {
-    const n = numerals.indexOf(ids[i].slice(2)) + 1;
-    const choices = rotate(
-      ids.filter((x) => x !== ids[i]).slice(Math.max(0, i - 3), i + 3),
-      i,
-    )
-      .slice(0, 3)
-      .map((x) => x.slice(2));
-    choices.splice(i % 4, 0, ids[i].slice(2));
-    return {
-      id: `${lesson.id}-${ids[i]}-count`,
-      kind: "count",
-      phraseId: ids[i],
-      prompt: "How many dots?",
-      cue: String(n),
-      modality: "reading",
-      choices,
-      correct: ids[i].slice(2),
-    };
-  };
-  // Each check comes two characters after its introduction, so you read it from
-  // memory rather than from the screen you just saw.
-  const n = ids.length,
-    middle = Math.floor(n / 2);
   for (let i = 0; i < n; i++) {
     steps.push(meet(i));
-    if (i >= 2) steps.push(glyph(i - 2));
-    if (i >= 3 && i % 3 === 0) steps.push(isCounting ? count(i - 2) : pick(i - 3));
-    if (i === middle) steps.push((!isCounting && spot(i - 1)) || pick(Math.max(0, i - 2)));
+    if (i >= 1) steps.push(ask(i - 1));
   }
-  if (n >= 2) steps.push(glyph(n - 2));
-  if (n >= 3) steps.push(isCounting ? count(n - 3) : pick(n - 3));
-  steps.push(glyph(n - 1));
-  if (n >= 2) steps.push(isCounting ? count(n - 1) : pick(n - 2));
-  if (isCounting && n >= 3) steps.push(pick(n - 3));
+  if (n) steps.push(ask(n - 1));
   // Words the learner can now read in full, sourced from the phrase lexicon.
   const known = charactersThrough(lesson.id),
     fresh = new Set(ids.map((x) => x.slice(2)));
@@ -1497,6 +1579,33 @@ function packExercisesFor(lesson: Lesson): Exercise[] {
       choices.splice((i + 1) % (choices.length + 1), 0, p.meaning);
       steps.push({ id: `${lesson.id}-${id}-read`, kind: "read", phraseId: id, prompt: "Read it without pinyin.", modality: "reading", choices, correct: p.meaning });
     });
+    // Reading cards stay under half the lesson: some words are met in their own
+    // example sentence as a question instead (every other eligible word, in place,
+    // so the step count and every other step's position stay the same).
+    const eligible = ids
+      .map((id, i) => ({ id, i }))
+      .filter(({ id, i }) => i >= 3 && !checked.has(id) && !!phraseById[id].example?.zh.includes(phraseById[id].hanzi));
+    const order = [...eligible.filter((_, k) => k % 2 === 0), ...eligible.filter((_, k) => k % 2 === 1)];
+    let notices = steps.filter((s) => s.kind === "notice").length;
+    for (const { id, i } of order) {
+      if (notices * 2 < steps.length) break;
+      const at = steps.findIndex((s) => s.id === `${lesson.id}-${id}-notice`);
+      if (at < 0) continue;
+      const p = phraseById[id];
+      const others = rotate(ids.filter((x) => x !== id), i + 1).map((x) => phraseById[x].meaning).filter((m) => m !== p.meaning);
+      const stepId = `${lesson.id}-${id}-incontext`;
+      steps[at] = {
+        id: stepId,
+        kind: "incontext",
+        phraseId: id,
+        prompt: "What does it mean here?",
+        cue: p.example!.zh,
+        modality: "reading",
+        choices: placeAnswer([...[...new Set(others)].slice(0, 2), p.meaning], p.meaning, seedOf(stepId)),
+        correct: p.meaning,
+      };
+      notices--;
+    }
     return steps;
   }
   for (const id of ids) {

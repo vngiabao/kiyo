@@ -4,6 +4,11 @@ import { browserSpeech } from "./audio";
 import { answerSpeechText } from "./answer-text";
 import { AudioButton, Pinyin } from "./components";
 import { dialogueMood, type SayoMood } from "./sayo-voice";
+import { acceptsTap } from "./lesson-flow";
+import { hasSayoClip } from "./audio";
+import { audioCatalog } from "./audio-catalog";
+import { ChoiceHear } from "./RecallSteps";
+import { sfx } from "./sfx";
 import type { Profile, Task, TaskLine } from "./types";
 import { blanksOf, fillMatches, plain, speakersOf, withGaps } from "./tasks";
 
@@ -67,6 +72,8 @@ export function TaskView({
   onAnswer,
   onHeard,
   heard,
+  oneTap = false,
+  shownAt = 0,
 }: {
   task: Task;
   profile: Profile;
@@ -75,14 +82,19 @@ export function TaskView({
   heard: boolean;
   onAnswer: (a: TaskAnswer) => void;
   onHeard: () => void;
+  /** Lessons: a pick answers at once (true/false, reply) or grades its question at once (dialogue). */
+  oneTap?: boolean;
+  /** When the step appeared, for the 0.35 s tap guard. */
+  shownAt?: number;
 }) {
+  const tap = { oneTap, shownAt };
   switch (t.type) {
     case "dialogue":
-      return <DialogueTask t={t} {...{ profile, submitted, revealed, onAnswer, onHeard, heard }} />;
+      return <DialogueTask t={t} {...{ profile, submitted, revealed, onAnswer, onHeard, heard, tap }} />;
     case "truefalse":
-      return <TrueFalseTask t={t} {...{ profile, submitted, revealed, onAnswer, onHeard, heard }} />;
+      return <TrueFalseTask t={t} {...{ profile, submitted, revealed, onAnswer, onHeard, heard, tap }} />;
     case "reply":
-      return <ReplyTask t={t} {...{ profile, submitted, revealed, onAnswer, onHeard, heard }} />;
+      return <ReplyTask t={t} {...{ profile, submitted, revealed, onAnswer, onHeard, heard, tap }} />;
     case "listenfill":
       return <FillTask t={t} {...{ profile, submitted, revealed, onAnswer, onHeard }} />;
     case "cloze":
@@ -93,6 +105,7 @@ export function TaskView({
 }
 
 type Of<K extends Task["type"]> = Extract<Task, { type: K }>;
+type Tap = { oneTap: boolean; shownAt: number };
 interface Shared {
   profile: Profile;
   submitted: boolean;
@@ -126,6 +139,8 @@ function Choices({
   zh = false,
   pinyin,
   onPick,
+  tap,
+  voiceURI,
 }: {
   name: string;
   choices: string[];
@@ -136,21 +151,31 @@ function Choices({
   zh?: boolean;
   pinyin?: Record<string, string>;
   onPick: (c: string) => void;
+  tap?: Tap;
+  voiceURI?: string;
 }) {
+  const oneTap = !!tap?.oneTap;
+  const pick = (c: string) => {
+    if (oneTap && !acceptsTap(tap!.shownAt)) return;
+    onPick(c);
+  };
   return (
     <div className={`choices ${zh ? "zh-choices" : ""}`} role="radiogroup" aria-label={name}>
       {choices.map((c, i) => {
         const state = submitted ? (c === answer ? "correct" : value === c ? "incorrect" : "dim") : value === c ? "selected" : "";
-        return (
+        const sound = answerSpeechText(c);
+        const hear = oneTap && !!sound && !!audioCatalog() && hasSayoClip(sound);
+        const button = (
           <button
             key={c}
             role="radio"
             aria-checked={value === c}
             disabled={submitted || disabled}
             className={`choice ${state}`}
-            onClick={() => onPick(c)}
+            onClick={() => pick(c)}
             lang={zh ? "zh-CN" : undefined}
-            data-say={answerSpeechText(c) ? c : undefined}
+            // In lessons the right answer is read after the verdict instead, so it never plays twice.
+            data-say={!oneTap && sound ? c : undefined}
           >
             <span className="choice-key" aria-hidden>{i + 1}</span>
             <span className="choice-text">
@@ -161,12 +186,20 @@ function Choices({
             {submitted && c !== answer && value === c && <X size={18} weight="bold" className="choice-mark" />}
           </button>
         );
+        return hear ? (
+          <div className="choice-cell" key={c}>
+            {button}
+            <ChoiceHear text={sound!} voiceURI={voiceURI} />
+          </div>
+        ) : (
+          button
+        );
       })}
     </div>
   );
 }
 
-function DialogueTask({ t, profile, submitted, revealed, onAnswer, onHeard, heard }: Shared & { t: Of<"dialogue">; heard: boolean; onHeard: () => void }) {
+function DialogueTask({ t, profile, submitted, revealed, onAnswer, onHeard, heard, tap }: Shared & { t: Of<"dialogue">; heard: boolean; onHeard: () => void; tap: Tap }) {
   const who = useMemo(() => speakersOf(t.lines), [t.lines]);
   const voiced = useMemo(() => t.lines.map((l) => ({ zh: plain(l.zh), mood: dialogueMood(who.indexOf(l.speaker ?? "")) })), [t.lines, who]);
   const player = useLinePlayer(profile.voiceURI);
@@ -226,9 +259,15 @@ function DialogueTask({ t, profile, submitted, revealed, onAnswer, onHeard, hear
               choices={q.choices}
               value={picks[qi]}
               answer={q.answer}
-              submitted={submitted}
+              // Lessons grade each question on its tap; the transcript waits for the last one.
+              submitted={submitted || (tap.oneTap && !!picks[qi])}
               disabled={!heard && !revealed}
-              onPick={(c) => setPicks((p) => p.map((x, j) => (j === qi ? c : x)))}
+              tap={tap}
+              voiceURI={profile.voiceURI}
+              onPick={(c) => {
+                if (tap.oneTap) (c === q.answer ? sfx.correct : sfx.wrong)();
+                setPicks((p) => p.map((x, j) => (j === qi ? c : x)));
+              }}
             />
           </li>
         ))}
@@ -248,7 +287,7 @@ function DialogueTask({ t, profile, submitted, revealed, onAnswer, onHeard, hear
   );
 }
 
-function TrueFalseTask({ t, profile, submitted, revealed, onAnswer, onHeard, heard }: Shared & { t: Of<"truefalse">; heard: boolean; onHeard: () => void }) {
+function TrueFalseTask({ t, profile, submitted, revealed, onAnswer, onHeard, heard, tap }: Shared & { t: Of<"truefalse">; heard: boolean; onHeard: () => void; tap: Tap }) {
   const [pick, setPick] = useState("");
   const yes = "True · 对",
     no = "False · 错";
@@ -262,7 +301,7 @@ function TrueFalseTask({ t, profile, submitted, revealed, onAnswer, onHeard, hea
         <AudioButton text={plain(t.audio.zh)} mood="clear" voiceURI={profile.voiceURI} large companion={false} onPlayed={onHeard} />
       </div>
       <p className="tf-statement">{t.statement}</p>
-      <Choices name="True or false" choices={[yes, no]} value={pick} answer={t.answer ? yes : no} submitted={submitted} disabled={!heard && !revealed} onPick={setPick} />
+      <Choices name="True or false" choices={[yes, no]} value={pick} answer={t.answer ? yes : no} submitted={submitted} disabled={!heard && !revealed} onPick={setPick} tap={tap} voiceURI={profile.voiceURI} />
       {(submitted || revealed) && (
         <ul className="transcript-inline">
           <TranscriptLine line={t.audio} voiceURI={profile.voiceURI} mood="clear" />
@@ -273,7 +312,7 @@ function TrueFalseTask({ t, profile, submitted, revealed, onAnswer, onHeard, hea
   );
 }
 
-function ReplyTask({ t, profile, submitted, revealed, onAnswer, onHeard, heard }: Shared & { t: Of<"reply">; heard: boolean; onHeard: () => void }) {
+function ReplyTask({ t, profile, submitted, revealed, onAnswer, onHeard, heard, tap }: Shared & { t: Of<"reply">; heard: boolean; onHeard: () => void; tap: Tap }) {
   const [pick, setPick] = useState("");
   useEffect(() => {
     const ok = pick === t.answer;
@@ -289,7 +328,7 @@ function ReplyTask({ t, profile, submitted, revealed, onAnswer, onHeard, heard }
           <TranscriptLine line={t.prompt} voiceURI={profile.voiceURI} mood="clear" />
         </ul>
       )}
-      <Choices name="Replies" zh choices={t.choices} value={pick} answer={t.answer} submitted={submitted} disabled={!heard && !revealed} onPick={setPick} />
+      <Choices name="Replies" zh choices={t.choices} value={pick} answer={t.answer} submitted={submitted} disabled={!heard && !revealed} onPick={setPick} tap={tap} voiceURI={profile.voiceURI} />
       {submitted && t.why && <p className="task-why">{t.why}</p>}
     </div>
   );

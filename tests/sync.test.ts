@@ -158,7 +158,8 @@ describe("deterministic evidence merge", () => {
       },
       empty(),
     );
-    expect(x.memories).toEqual([]);
+    // A helped answer schedules a review (25 Dec 2026) but never upgrades: no success.
+    expect(x.memories.map((m) => [m.id, m.successes, m.helped])).toEqual([["hello:listening", 0, 1]]);
   });
   it("rejects conflicting immutable IDs rather than choosing silently", () => {
     expect(() =>

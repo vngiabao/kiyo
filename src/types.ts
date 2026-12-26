@@ -77,6 +77,8 @@ export interface Memory {
   due: number;
   successes: number;
   failures: number;
+  /** Answers given with help (pinyin or words shown). They never count as successes. */
+  helped?: number;
   lastEvidence: number;
 }
 export interface Attempt {
@@ -201,9 +203,17 @@ export interface Profile {
   sealedNote?: { hanzi: string; lessonId: string; sealedOn: string; openedOn?: string };
 }
 export type LearningPath = "characters" | "sound" | "together";
+/** How a lesson question went the first time: on your own, with help, or missed. */
+export type StepOutcome = "proven" | "helped" | "missed";
 export interface Draft {
   id: string;
   step: number;
+  /** The step's own id, so a changed lesson resumes at the same content (step is the fallback). */
+  stepId?: string;
+  /** First-ask outcomes so far, keyed by step id; they decide the returns near the end. */
+  outcomes?: Record<string, StepOutcome>;
+  /** Step ids where help (pinyin, the words, a choice's sound) was shown before answering, so a resumed step keeps it. */
+  helped?: string[];
   updatedAt: number;
 }
 export type ExerciseKind =
@@ -227,7 +237,11 @@ export type ExerciseKind =
   | "reply"
   | "listenfill"
   | "cloze"
-  | "match";
+  | "match"
+  | "typemeaning"
+  | "typepinyin"
+  | "build"
+  | "incontext";
 export interface Exercise {
   id: string;
   kind: ExerciseKind;
@@ -241,6 +255,12 @@ export interface Exercise {
   cue?: string;
   /** For HSK-style practice tasks (dialogue, true/false, reply, fill-ins, matching). */
   task?: Task;
+  /** Typed meaning: the folded answers that count as right. */
+  accept?: string[];
+  /** Typed meaning: other taught characters' meanings, never accepted as typos. */
+  reject?: string[];
+  /** A return near the end of a lesson: the id of the first ask it repeats. */
+  returnOf?: string;
 }
 /** One spoken or written line. Blanks are marked 【like this】 in zh. */
 export interface TaskLine {

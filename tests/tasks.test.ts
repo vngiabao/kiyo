@@ -53,11 +53,11 @@ describe("lesson order", () => {
       });
     }
   });
-  it("never shows a character's meaning check right after meeting it", () => {
+  it("never asks about a character right after meeting it", () => {
     for (const l of readingLessonsForTest) {
       const steps = exercisesFor(l);
       steps.forEach((s, i) => {
-        if (s.kind !== "glyph") return;
+        if (!["glyph", "pick", "count", "typemeaning", "typepinyin", "build"].includes(s.kind)) return;
         expect(steps[i - 1].kind === "meet" && steps[i - 1].phraseId === s.phraseId, `${l.id} step ${i}`).toBe(false);
       });
     }
