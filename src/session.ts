@@ -48,3 +48,39 @@ export function useSignInExpired() {
   }, []);
   return value;
 }
+
+/**
+ * The app's update check goes through the network too. When the sign-in has expired, the
+ * check for a new service worker is redirected to the sign-in page and fails, so the app
+ * would keep its old copy with no word. This tells that case apart from being offline.
+ */
+export async function updateOrSignIn(
+  update: () => Promise<unknown>,
+  check: () => Promise<boolean> = checkSignIn,
+): Promise<"ok" | "signin" | "failed"> {
+  try {
+    await update();
+    return "ok";
+  } catch {
+    return (await check().catch(() => false)) ? "signin" : "failed";
+  }
+}
+
+let updateBlocked = false;
+const blockedListeners = new Set<(value: boolean) => void>();
+/** Set when an update couldn't be fetched because the sign-in expired. */
+export function setUpdateBlocked(value: boolean) {
+  if (value === updateBlocked) return;
+  updateBlocked = value;
+  blockedListeners.forEach((l) => l(value));
+}
+export function useUpdateBlocked() {
+  const [value, setValue] = useState(updateBlocked);
+  useEffect(() => {
+    blockedListeners.add(setValue);
+    return () => {
+      blockedListeners.delete(setValue);
+    };
+  }, []);
+  return value;
+}

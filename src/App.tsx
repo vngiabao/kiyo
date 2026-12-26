@@ -52,7 +52,7 @@ import { StudyDesk } from "./StudyDesk";
 import { ReminderSettings, SayoNote } from "./SayoNote";
 import { TypeCase } from "./TypeCase";
 import { StrokeGlyph } from "./StrokeGlyph";
-import { signInAgain, useSignInExpired } from "./session";
+import { signInAgain, useSignInExpired, useUpdateBlocked } from "./session";
 import "./retention.css";
 import { loadAudioCatalog } from "./audio-catalog";
 import { setKnownCharacters, startInteractions } from "./interactions";
@@ -235,6 +235,7 @@ export default function App() {
     [progressSection, setProgressSection] = useState("Capabilities"),
     [online, setOnline] = useState(navigator.onLine),
     signInExpired = useSignInExpired(),
+    updateBlocked = useUpdateBlocked(),
     [storageError, setStorageError] = useState("");
   // Review's due count, shown on its tag in the study desk (same rule as Review's own queue).
   const dueCount =
@@ -449,7 +450,8 @@ export default function App() {
           </button>
         </div>
       </header>
-      {signInExpired && online && (
+      {/* One line, not two: when the update notice already says it, this banner waits. */}
+      {signInExpired && online && !updateBlocked && (
         <div className="signin-banner" role="alert">
           <p>
             Your sign-in expired. Sign in again for Sayo’s voice and sync.

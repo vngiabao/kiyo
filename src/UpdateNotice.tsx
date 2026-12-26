@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { setUpdateBlocked, signInAgain, updateOrSignIn, useUpdateBlocked } from "./session";
 
 export function UpdateNotice() {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
   const [changed, setChanged] = useState(false);
+  const blocked = useUpdateBlocked();
 
   useEffect(() => {
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
@@ -34,7 +36,10 @@ export function UpdateNotice() {
       found();
       check();
       // Check on opening the app; never replace the running lesson automatically.
-      void registration.update().catch(() => {});
+      // When the sign-in has expired, the check is redirected and fails: say so, with a way back in.
+      void updateOrSignIn(() => registration.update()).then((result) => {
+        if (active) setUpdateBlocked(result === "signin");
+      });
     });
     return () => {
       active = false;
@@ -43,6 +48,13 @@ export function UpdateNotice() {
     };
   }, []);
 
+  if (blocked && !waiting && !changed)
+    return (
+      <aside className="update-notice" aria-label="App update">
+        <p role="status">Your sign-in expired, so Kiyo can’t get its newest version.</p>
+        <button className="button" onClick={signInAgain}>Sign in again</button>
+      </aside>
+    );
   if (!waiting && !changed) return null;
   const refresh = () => {
     if (changed || waiting?.state === "activated" || waiting?.state === "redundant") {
